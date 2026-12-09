@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Layers, Plus, Check, X, Edit2, Sparkles, FolderTree, ArrowRight, ShieldCheck, Trash2, AlertCircle } from 'lucide-react';
+import Image from 'next/image';
+import { Layers, Plus, Check, X, Edit2, Sparkles, FolderTree, ArrowRight, Trash2, AlertCircle, Upload } from 'lucide-react';
 import Link from 'next/link';
 
 interface SubCategory {
@@ -19,6 +20,10 @@ interface CategoryItem {
   name: string;
   slug: string;
   description?: string;
+  image?: {
+    url?: string;
+    public_id?: string;
+  };
   displayOrder: number;
   isActive: boolean;
   subcategories?: SubCategory[];
@@ -35,6 +40,17 @@ export default function AdminCategoriesPage() {
   const [newSubSlug, setNewSubSlug] = useState('');
   const [newSubDesc, setNewSubDesc] = useState('');
   const [addingToCatId, setAddingToCatId] = useState<string | null>(null);
+
+  // Add / Edit Primary Category modal state
+  const [showAddCategoryModal, setShowAddCategoryModal] = useState(false);
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatDesc, setNewCatDesc] = useState('');
+  const [newCatImageUrl, setNewCatImageUrl] = useState('');
+  const [newCatImagePublicId, setNewCatImagePublicId] = useState('');
+  const [newCatOrder, setNewCatOrder] = useState(1);
+  const [uploadingCatImg, setUploadingCatImg] = useState(false);
+  const [savingCategory, setSavingCategory] = useState(false);
 
   useEffect(() => {
     fetchCategories();
@@ -174,6 +190,102 @@ export default function AdminCategoriesPage() {
     }
   };
 
+  const handleCategoryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCatImg(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      const url = data?.image?.url || data?.secure_url || data?.url;
+      if (!res.ok || !url) throw new Error(data.error || 'Image upload failed');
+      setNewCatImageUrl(url);
+      setNewCatImagePublicId(data?.image?.public_id || data?.public_id || '');
+    } catch (err: any) {
+      setStatusMessage(`⚠️ ${err.message || 'Image upload failed'}`);
+    } finally {
+      setUploadingCatImg(false);
+      e.target.value = '';
+    }
+  };
+
+  const openAddCategoryModal = () => {
+    setEditingCategoryId(null);
+    setNewCatName('');
+    setNewCatDesc('');
+    setNewCatImageUrl('');
+    setNewCatImagePublicId('');
+    setNewCatOrder(categories.length + 1);
+    setShowAddCategoryModal(true);
+  };
+
+  const openEditCategoryModal = (cat: CategoryItem) => {
+    setEditingCategoryId(cat._id || cat.id || null);
+    setNewCatName(cat.name || '');
+    setNewCatDesc(cat.description || '');
+    setNewCatImageUrl(cat.image?.url || '');
+    setNewCatImagePublicId(cat.image?.public_id || '');
+    setNewCatOrder(cat.displayOrder || 1);
+    setShowAddCategoryModal(true);
+  };
+
+  const handleSavePrimaryCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatName.trim()) return;
+    setSavingCategory(true);
+    setStatusMessage('');
+    try {
+      const isEditing = Boolean(editingCategoryId);
+      const res = await fetch('/api/admin/categories', {
+        method: isEditing ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          isEditing
+            ? {
+                categoryId: editingCategoryId,
+                name: newCatName.trim(),
+                description: newCatDesc.trim(),
+                image: { url: newCatImageUrl.trim(), public_id: newCatImagePublicId },
+                displayOrder: Number(newCatOrder) || 1,
+              }
+            : {
+                name: newCatName.trim(),
+                description: newCatDesc.trim(),
+                image: { url: newCatImageUrl.trim(), public_id: newCatImagePublicId },
+                displayOrder: Number(newCatOrder) || categories.length + 1,
+              }
+        ),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusMessage(`⚠️ ${data.error || 'Failed to save category'}`);
+        return;
+      }
+      setShowAddCategoryModal(false);
+      setEditingCategoryId(null);
+      setNewCatName('');
+      setNewCatDesc('');
+      setNewCatImageUrl('');
+      setNewCatImagePublicId('');
+      setStatusMessage(
+        isEditing
+          ? `✨ Primary category "${newCatName.trim()}" updated successfully.`
+          : `✨ Primary category "${data.category?.name || newCatName}" created successfully.`
+      );
+      await fetchCategories();
+      if (!isEditing && (data.category?._id || data.category?.id)) {
+        setActiveCatId(data.category._id || data.category.id);
+      }
+      setTimeout(() => setStatusMessage(''), 4000);
+    } catch (err: any) {
+      setStatusMessage(`⚠️ Error: ${err.message}`);
+    } finally {
+      setSavingCategory(false);
+    }
+  };
+
   const selectedCategory = categories.find((c) => (c._id || c.id) === activeCatId) || categories[0];
 
   return (
@@ -191,10 +303,14 @@ export default function AdminCategoriesPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[11px] text-forest-700 bg-cream-100 px-3 py-1.5 rounded border border-cream-300 flex items-center gap-1.5 font-medium">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            MongoDB Idempotent Architecture
-          </span>
+          <button
+            type="button"
+            onClick={openAddCategoryModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#123C2F] hover:bg-[#0D2E24] text-white text-xs font-semibold transition-colors shadow-xs"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Primary Category</span>
+          </button>
         </div>
       </div>
 
@@ -255,21 +371,42 @@ export default function AdminCategoriesPage() {
               <div className="bg-white rounded-xl border border-cream-300 p-4 sm:p-6 shadow-sm space-y-6">
                 {/* Category Header Card */}
                 <div className="bg-cream-50 p-4 rounded-lg border border-cream-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-serif text-lg font-bold text-forest-900">
-                        {selectedCategory.name}
-                      </h3>
-                      <span className="text-[10px] font-bold uppercase tracking-wider bg-forest-100 text-forest-800 px-2 py-0.5 rounded border border-forest-200">
-                        /{selectedCategory.slug}
-                      </span>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {selectedCategory.image?.url && (
+                      <div className="relative w-14 h-14 rounded-lg overflow-hidden border border-cream-300 bg-white shrink-0">
+                        <Image
+                          src={selectedCategory.image.url}
+                          alt={selectedCategory.name}
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-serif text-lg font-bold text-forest-900">
+                          {selectedCategory.name}
+                        </h3>
+                        <span className="text-[10px] font-bold uppercase tracking-wider bg-forest-100 text-forest-800 px-2 py-0.5 rounded border border-forest-200">
+                          /{selectedCategory.slug}
+                        </span>
+                      </div>
+                      <p className="text-xs text-forest-600/90 mt-1 max-w-xl">
+                        {selectedCategory.description || 'No description provided.'}
+                      </p>
                     </div>
-                    <p className="text-xs text-forest-600/90 mt-1 max-w-xl">
-                      {selectedCategory.description || 'No description provided.'}
-                    </p>
                   </div>
 
                   <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditCategoryModal(selectedCategory)}
+                      className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded bg-white hover:bg-[#E9EDE7] text-[#123C2F] text-xs font-semibold border border-[#D9D9D4] transition-colors"
+                      title="Edit category name, description, and image"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() =>
@@ -470,6 +607,116 @@ export default function AdminCategoriesPage() {
                 )}
               </div>
             ) : null}
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Primary Category Modal */}
+      {showAddCategoryModal && (
+        <div className="fixed inset-0 z-50 bg-[#123C2F]/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-lg border border-[#D9D9D4] max-w-md w-full p-6 space-y-4 shadow-xl my-8">
+            <div className="flex items-center justify-between pb-3 border-b border-[#D9D9D4]">
+              <h2 className="text-base font-semibold text-[#123C2F]">
+                {editingCategoryId ? 'Edit Primary Category' : 'Add Primary Category'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowAddCategoryModal(false)}
+                className="text-[#666666] hover:text-[#123C2F] text-lg font-bold"
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePrimaryCategory} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-medium text-[#333333] mb-1">
+                  Category Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  placeholder="e.g. Outdoor & Patio"
+                  className="w-full px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-[#333333] mb-1">
+                  Description (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={newCatDesc}
+                  onChange={(e) => setNewCatDesc(e.target.value)}
+                  placeholder="Short description of this collection..."
+                  className="w-full px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block font-medium text-[#333333]">
+                  Category Image (Optional)
+                </label>
+                <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 border-dashed border-[#D9D9D4] hover:border-[#123C2F] bg-[#FBF8F3] cursor-pointer transition-colors text-[#123C2F] font-medium">
+                  <Upload className="w-4 h-4" />
+                  <span>{uploadingCatImg ? 'Uploading...' : 'Click to upload category image'}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                    className="hidden"
+                    onChange={handleCategoryImageUpload}
+                    disabled={uploadingCatImg}
+                  />
+                </label>
+                {newCatImageUrl && (
+                  <div className="relative h-28 w-full rounded-lg overflow-hidden border border-[#D9D9D4] bg-[#FBF8F3]">
+                    <Image src={newCatImageUrl} alt="Category preview" fill className="object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewCatImageUrl('');
+                        setNewCatImagePublicId('');
+                      }}
+                      className="absolute top-1.5 right-1.5 p-1 rounded bg-white/90 hover:bg-red-50 text-red-600 shadow-xs"
+                      title="Remove image"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block font-medium text-[#333333] mb-1">Display Order</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={newCatOrder}
+                  onChange={(e) => setNewCatOrder(Number(e.target.value))}
+                  className="w-24 px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#D9D9D4]">
+                <button
+                  type="button"
+                  onClick={() => setShowAddCategoryModal(false)}
+                  className="px-4 py-2 rounded bg-white border border-[#D9D9D4] text-[#666666] hover:bg-[#FBF8F3]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCategory || uploadingCatImg}
+                  className="px-5 py-2 rounded bg-[#123C2F] text-white font-semibold hover:bg-[#0D2E24] disabled:opacity-50 transition-colors"
+                >
+                  {savingCategory ? 'Saving...' : editingCategoryId ? 'Save Changes' : 'Create Category'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

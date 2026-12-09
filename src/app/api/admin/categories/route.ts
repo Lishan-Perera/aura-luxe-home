@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import connectToDatabase from '@/lib/db/mongodb';
 import Category from '@/models/Category';
 import Product from '@/models/Product';
@@ -106,34 +107,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, subcategory: subData });
     }
 
-    // Default: create new category
-    if (!name) {
+    // Default: create new primary category
+    if (!name || !String(name).trim()) {
       return NextResponse.json({ error: 'Category name is required' }, { status: 400 });
     }
 
-    const slug = slugify(name);
+    const cleanName = String(name).trim();
+    const slug = slugify(cleanName);
 
     if (process.env.MONGODB_URI && !process.env.MONGODB_URI.includes('mock:mock')) {
-      try {
-        await connectToDatabase();
-        const category = await Category.create({
-          name,
-          slug,
-          description,
-          image: image || { url: '', public_id: '' },
-          displayOrder: Number(displayOrder || 0),
-          isActive: true,
-          subcategories: [],
-        });
-        return NextResponse.json({ success: true, category });
-      } catch (err: any) {
-        console.warn('DB create category fallback:', err);
+      await connectToDatabase();
+      const existing = await Category.findOne({ $or: [{ slug }, { name: new RegExp(`^${cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }] });
+      if (existing) {
+        return NextResponse.json({ error: `Category "${cleanName}" already exists.` }, { status: 400 });
       }
+      const orderNum = Number(displayOrder) || (await Category.countDocuments()) + 1;
+      const category = await Category.create({
+        name: cleanName,
+        slug,
+        description: description ? String(description).trim() : '',
+        image: image || { url: '', public_id: '' },
+        displayOrder: orderNum,
+        isActive: true,
+        subcategories: [],
+      });
+      revalidatePath('/');
+      revalidatePath('/shop');
+      return NextResponse.json({
+        success: true,
+        category: { ...category.toObject(), id: category._id.toString() },
+      }, { status: 201 });
     }
 
     return NextResponse.json({
       success: true,
-      category: { name, slug, description, displayOrder, subcategories: [] },
+      category: { name: cleanName, slug, description, displayOrder, subcategories: [] },
     });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });
@@ -143,7 +151,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
-    const { action, categoryId, subcategoryId, name, slug, description, isActive, displayOrder } = body;
+    const { action, categoryId, subcategoryId, name, slug, description, image, isActive, displayOrder } = body;
 
     if (!categoryId) {
       return NextResponse.json({ error: 'Category ID is required' }, { status: 400 });
@@ -174,12 +182,17 @@ export async function PUT(req: NextRequest) {
 
         // Update top-level category details
         const catUpdate: any = { updatedAt: new Date() };
-        if (name !== undefined) catUpdate.name = name;
-        if (description !== undefined) catUpdate.description = description;
-        if (isActive !== undefined) catUpdate.isActive = isActive;
+        if (name !== undefined && String(name).trim()) {
+          catUpdate.name = String(name).trim();
+        }
+        if (description !== undefined) catUpdate.description = String(description).trim();
+        if (image !== undefined) catUpdate.image = image;
+        if (isActive !== undefined) catUpdate.isActive = Boolean(isActive);
         if (displayOrder !== undefined) catUpdate.displayOrder = Number(displayOrder);
 
         const updated = await Category.findByIdAndUpdate(categoryId, { $set: catUpdate }, { new: true });
+        revalidatePath('/');
+        revalidatePath('/shop');
         return NextResponse.json({ success: true, category: updated });
       } catch (err: any) {
         console.warn('DB update category error:', err);

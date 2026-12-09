@@ -3,7 +3,6 @@ import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
 import ProductCard from '@/components/storefront/ProductCard';
 import CompactPromoSlider from '@/components/storefront/CompactPromoSlider';
-import PromotionalDealsBanner from '@/components/storefront/PromotionalDealsBanner';
 import FlashSaleSection from '@/components/storefront/FlashSaleSection';
 import { getBanners } from '@/lib/data/banners';
 import { getCategories } from '@/lib/data/categories';
@@ -12,6 +11,9 @@ import {
   getFlashSaleProducts,
   getFlashSaleCampaign,
 } from '@/lib/data/products';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export default async function HomePage() {
   const [banners, categories, flashSaleProducts, flashSaleCampaign, allProducts] =
@@ -31,59 +33,60 @@ export default async function HomePage() {
 
   return (
     <div className="bg-[#FBF8F3] text-[#333333]">
-      {/* 1. COMPACT PROMOTIONAL CAROUSEL (Top of homepage below navigation) */}
-      <CompactPromoSlider slides={banners} />
+      <div className="bg-white">
+        {/* 1. COMPACT PROMOTIONAL CAROUSEL (Top of homepage below navigation) */}
+        <CompactPromoSlider slides={banners} />
 
-      {/* 2. SLIM PROMOTIONAL DEALS BANNER */}
-      <PromotionalDealsBanner />
-
-      {/* 3. SHOP BY CATEGORY */}
-      <section id="categories" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-semibold text-[#123C2F]">
-              Shop by Category
-            </h2>
-            <p className="text-sm text-[#666666] mt-1">
-              Explore pieces curated for every room in your home.
-            </p>
-          </div>
-          <Link
-            href="/shop"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#123C2F] hover:underline"
-          >
-            <span>Browse All</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {categories.slice(0, 6).map((cat: any) => (
+        {/* 2. SHOP BY CATEGORY */}
+        <section id="categories" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-semibold text-[#123C2F]">
+                Shop by Category
+              </h2>
+              <p className="text-sm text-[#666666] mt-1">
+                Explore pieces curated for every room in your home.
+              </p>
+            </div>
             <Link
-              key={cat.id || cat._id}
-              href={`/shop?category=${cat.id || cat._id}`}
-              className="group bg-white border border-[#D9D9D4] rounded-lg overflow-hidden hover:border-[#123C2F]/50 transition-colors"
+              href="/shop"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#123C2F] hover:underline"
             >
-              <div className="relative aspect-[4/3] w-full bg-[#E9EDE7] overflow-hidden">
-                <Image
-                  src={
-                    cat.image?.url ||
-                    'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=800&q=80'
-                  }
-                  alt={cat.name}
-                  fill
-                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                  className="object-cover transition-transform duration-500 group-hover:scale-103"
-                />
-              </div>
-              <div className="p-4 flex items-center justify-between">
-                <h3 className="text-base font-medium text-[#123C2F]">{cat.name}</h3>
-                <ArrowRight className="w-4 h-4 text-[#123C2F] group-hover:translate-x-0.5 transition-transform" />
-              </div>
+              <span>Browse All</span>
+              <ArrowRight className="w-4 h-4" />
             </Link>
-          ))}
-        </div>
-      </section>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            {categories.slice(0, 6).map((cat: any) => (
+              <Link
+                key={cat.id || cat._id}
+                href={`/shop?category=${cat.id || cat._id}`}
+                className="group flex flex-col bg-white border border-[#D9D9D4] rounded-xl overflow-hidden shadow-xs hover:shadow-md hover:border-[#123C2F]/40 transition-all"
+              >
+                <div className="relative aspect-[4/4.2] w-full bg-[#E9EDE7] overflow-hidden">
+                  <Image
+                    src={
+                      cat.image?.url ||
+                      'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=800&q=80'
+                    }
+                    alt={cat.name}
+                    fill
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                </div>
+                <div className="p-3 flex items-center justify-between gap-1.5">
+                  <h3 className="text-xs sm:text-sm font-semibold text-[#123C2F] truncate">
+                    {cat.name}
+                  </h3>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#123C2F] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
 
       {/* 4. FLASH SALE SECTION (Directly after Shop by Category) */}
       <FlashSaleSection products={flashSaleProducts} campaign={flashSaleCampaign} />
@@ -141,44 +144,6 @@ export default async function HomePage() {
           {newArrivals.map((prod) => (
             <ProductCard key={prod.id || prod._id} product={prod} />
           ))}
-        </div>
-      </section>
-
-      {/* 7. BRAND INTRODUCTION */}
-      <section id="about" className="bg-[#E9EDE7]/60 border-t border-[#D9D9D4]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
-            <div className="relative aspect-[4/3] w-full rounded-lg overflow-hidden border border-[#D9D9D4] bg-white">
-              <Image
-                src="https://images.unsplash.com/photo-1538688525198-9b88f6f53126?auto=format&fit=crop&w=1200&q=80"
-                alt="Handcrafted Sri Lankan interior pieces"
-                fill
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover"
-              />
-            </div>
-
-            <div className="space-y-5">
-              <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#123C2F]">
-                About Aura Luxe Home
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-semibold text-[#123C2F] leading-snug">
-                Crafted in Sri Lanka, Designed to Last
-              </h2>
-              <p className="text-sm sm:text-base text-[#333333]/85 leading-relaxed">
-                At Aura Luxe Home, we partner with skilled Sri Lankan woodworkers, metal artisans, and ceramicists to create quiet, enduring pieces for modern homes. Every item is made in small batches using sustainably sourced Ceylon teak and natural materials, delivered carefully to all 25 districts.
-              </p>
-              <div className="pt-2">
-                <Link
-                  href="/shop"
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-[#123C2F] hover:bg-[#0D2E24] text-white text-sm font-medium rounded-md transition-colors"
-                >
-                  <span>Explore the Collection</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
     </div>

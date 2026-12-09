@@ -62,7 +62,7 @@ export default function CheckoutPage() {
   const [saveAddress, setSaveAddress] = useState(true);
 
   // Step 2: Payment Method
-  const [paymentMethod, setPaymentMethod] = useState<'cod'>('cod');
+  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'koko'>('cod');
 
   // Step 3: Confirmation
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(null);
@@ -221,7 +221,10 @@ export default function CheckoutPage() {
         deliveryEta: data.deliveryEta || eta,
         district,
         addressSummary: `${addressLine1.trim()}, ${city.trim()}, ${district}`,
-        paymentMethod: 'Cash on Delivery',
+        paymentMethod:
+          paymentMethod === 'koko'
+            ? 'Koko (3 Interest-Free Installments)'
+            : 'Cash on Delivery',
       });
 
       clearCart();
@@ -543,7 +546,13 @@ export default function CheckoutPage() {
 
             <div className="space-y-3">
               {/* Cash on Delivery (Active) */}
-              <label className="p-4 rounded-md border border-[#123C2F] bg-[#E9EDE7]/40 flex items-start gap-3 cursor-pointer">
+              <label
+                className={`p-4 rounded-md border flex items-start gap-3 cursor-pointer transition-colors ${
+                  paymentMethod === 'cod'
+                    ? 'border-[#123C2F] bg-[#E9EDE7]/40'
+                    : 'border-[#D9D9D4] bg-white hover:border-[#123C2F]/50'
+                }`}
+              >
                 <input
                   type="radio"
                   name="paymentMethod"
@@ -561,6 +570,47 @@ export default function CheckoutPage() {
                   </div>
                   <p className="text-xs text-[#333333]/80">
                     Pay in cash upon delivery after inspecting your items at your doorstep.
+                  </p>
+                </div>
+              </label>
+
+              {/* Koko Payment (3 Interest-Free Installments) */}
+              <label
+                className={`p-4 rounded-md border flex items-start gap-3 cursor-pointer transition-colors ${
+                  paymentMethod === 'koko'
+                    ? 'border-[#123C2F] bg-[#E9EDE7]/40'
+                    : 'border-[#D9D9D4] bg-white hover:border-[#123C2F]/50'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  checked={paymentMethod === 'koko'}
+                  onChange={() => setPaymentMethod('koko')}
+                  className="mt-1 text-[#123C2F] focus:ring-[#123C2F]"
+                />
+                <div className="flex-1 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Image
+                      src="/assets/koko-logo.png"
+                      alt="KOKO"
+                      width={52}
+                      height={17}
+                      className="h-4 w-auto object-contain"
+                    />
+                    <span className="text-sm font-semibold text-[#123C2F]">
+                      Pay in 3 Interest-Free Installments
+                    </span>
+                    <span className="text-[11px] bg-[#E9EDE7] text-[#123C2F] px-2 py-0.5 rounded font-medium">
+                      0% Interest
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#333333]/80">
+                    Split your total into 3 monthly payments of{' '}
+                    <span className="font-semibold text-[#123C2F]">
+                      {formatLKR(Math.ceil(totalAmount / 3))}
+                    </span>{' '}
+                    with Koko. First installment due today; admin will confirm your Koko payment link.
                   </p>
                 </div>
               </label>

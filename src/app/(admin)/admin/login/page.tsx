@@ -99,7 +99,7 @@ export default function AdminLoginPage() {
 
         <div className="flex items-center gap-2 text-[11px] text-forest-600/80 justify-center pt-2 border-t border-cream-200">
           <ShieldCheck className="w-4 h-4 text-[#123C2F]" />
-          <span>MongoDB Atlas Encrypted Session</span>
+          <span>Encrypted Admin Session</span>
         </div>
       </div>
     </div>

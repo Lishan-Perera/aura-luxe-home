@@ -5,6 +5,7 @@ import Product from '@/models/Product';
 import Inventory from '@/models/Inventory';
 import Address from '@/models/Address';
 import User from '@/models/User';
+import ContactMessage from '@/models/ContactMessage';
 import { getServerSession } from '@/lib/auth/session';
 import { getDeliveryFee } from '@/lib/constants/districts';
 import mongoose from 'mongoose';
@@ -131,6 +132,31 @@ export async function POST(req: NextRequest) {
 
         // Save order
         const createdOrder = await Order.create(orderData);
+
+        // Automatically route order inquiry to Admin Contact Messages inbox
+        try {
+          const itemLines = items
+            .map((i: any) => `- ${i.title} (Qty: ${Number(i.quantity) || 1}) — LKR ${(Number(i.price) * (Number(i.quantity) || 1)).toLocaleString()}`)
+            .join('\n');
+          const paymentLabel =
+            paymentMethod === 'koko'
+              ? 'Koko (3 Interest-Free Installments)'
+              : paymentMethod === 'bank_transfer'
+              ? 'Bank Transfer'
+              : paymentMethod === 'card'
+              ? 'Card'
+              : 'Cash on Delivery';
+
+          await ContactMessage.create({
+            fullName: recipientName,
+            email: email || 'no-email@auraluxe.lk',
+            subject: `Order Inquiry: ${orderNumber}`,
+            message: `New Order Submitted (${orderNumber})\nCustomer: ${recipientName}\nPhone: ${phone}\nDelivery: ${shippingAddress.addressLine1}, ${shippingAddress.city}, ${shippingAddress.district}\nPayment: ${paymentLabel}\nTotal: LKR ${totalAmount.toLocaleString()}\n\nItems:\n${itemLines}${orderNotes ? `\n\nNotes: ${orderNotes}` : ''}`,
+            status: 'new',
+          });
+        } catch (inquiryErr) {
+          console.warn('Order admin inquiry log non-fatal notice:', inquiryErr);
+        }
 
         // Decrement Inventory / Stock
         for (const item of items) {

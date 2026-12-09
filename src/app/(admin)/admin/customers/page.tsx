@@ -223,7 +223,7 @@ export default function AdminCustomersPage() {
               {customers.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-forest-500 text-xs">
-                    {loading ? 'Loading registered clients from MongoDB...' : 'No clients found matching the query.'}
+                    {loading ? 'Loading registered clients...' : 'No clients found matching the query.'}
                   </td>
                 </tr>
               ) : (

@@ -296,6 +296,8 @@ export default function AdminOrdersPage() {
                         <span className="uppercase text-[10px] font-medium text-forest-700">
                           {ord.paymentMethod === 'cod'
                             ? 'COD'
+                            : ord.paymentMethod === 'koko'
+                            ? 'KOKO'
                             : ord.paymentMethod === 'bank_transfer'
                             ? 'Bank'
                             : 'Card'}

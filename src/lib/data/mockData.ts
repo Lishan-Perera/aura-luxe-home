@@ -63,7 +63,7 @@ export const MOCK_CATEGORIES = [
     slug: 'bedroom',
     description: 'Hand-loomed organic cotton linens, solid wood bed frames, and serene nightstand companions.',
     image: {
-      url: 'https://images.unsplash.com/photo-1540518614846-7ede433c4550?auto=format&fit=crop&w=1200&q=80',
+      url: 'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1200&q=80',
       public_id: 'seed-bedroom',
     },
     displayOrder: 2,
@@ -381,7 +381,7 @@ export const MOCK_PRODUCTS: MockProduct[] = [
     compareAtPrice: 38000,
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1540518614846-7ede433c4550?auto=format&fit=crop&w=1000&q=80',
+        url: 'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1000&q=80',
         public_id: 'prod-bed-1',
         alt: 'French linen bedding in soft oat cream on minimalist wooden bed',
         isDefault: true,

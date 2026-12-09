@@ -1,9 +1,46 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
+import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/db/mongodb';
 import Banner from '@/models/Banner';
 import { CURATED_PROMO_SLIDES } from '@/lib/data/banners';
 
 export const dynamic = 'force-dynamic';
+
+function parseEndOfDay(dateVal: any): Date | null {
+  if (!dateVal) return null;
+  const str = String(dateVal).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return new Date(`${str}T23:59:59.999Z`);
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * Ensures curated promotional slides are persisted in MongoDB before first write/edit/delete
+ * so existing showcase slides do not vanish when an admin adds or edits a banner.
+ */
+async function ensureCuratedBannersSeeded() {
+  const existingCount = await Banner.countDocuments();
+  if (existingCount > 0) return;
+
+  await Banner.insertMany(
+    CURATED_PROMO_SLIDES.map((s, idx) => ({
+      title: s.title,
+      subtitle: s.subtitle || '',
+      badgeText: s.badgeText || '',
+      ctaText: s.ctaText || 'Shop Now',
+      ctaLink: s.ctaLink || '/shop',
+      image: { url: s.desktopImage, public_id: '' },
+      mobileImage: { url: s.mobileImage || s.desktopImage, public_id: '' },
+      displayOrder: s.displayOrder || idx + 1,
+      isActive: true,
+      startDate: null,
+      endDate: null,
+    }))
+  );
+}
 
 // GET: Retrieve all banners for admin management
 export async function GET() {
@@ -18,7 +55,6 @@ export async function GET() {
       }
     }
 
-    // If DB is empty, provide seedable curated templates
     if (banners.length === 0) {
       return NextResponse.json({
         success: true,
@@ -75,17 +111,18 @@ export async function POST(req: NextRequest) {
       endDate,
     } = body;
 
-    if (!title || !title.trim()) {
-      return NextResponse.json({ error: 'Campaign title is required' }, { status: 400 });
-    }
     if (!desktopImageUrl || !desktopImageUrl.trim()) {
-      return NextResponse.json({ error: 'Desktop banner image is required' }, { status: 400 });
+      return NextResponse.json({ error: 'Banner image is required' }, { status: 400 });
     }
 
     await connectToDatabase();
+    await ensureCuratedBannersSeeded();
+
+    const orderNum = Number(displayOrder) || (await Banner.countDocuments()) + 1;
+    const resolvedTitle = title && title.trim() ? title.trim() : `Banner #${orderNum}`;
 
     const banner = await Banner.create({
-      title: title.trim(),
+      title: resolvedTitle,
       subtitle: subtitle?.trim() || '',
       badgeText: badgeText?.trim() || '',
       ctaText: ctaText?.trim() || 'Shop Now',
@@ -98,11 +135,14 @@ export async function POST(req: NextRequest) {
         url: mobileImageUrl?.trim() || desktopImageUrl.trim(),
         public_id: mobilePublicId || '',
       },
-      displayOrder: Number(displayOrder) || 0,
+      displayOrder: orderNum,
       isActive: isActive !== undefined ? Boolean(isActive) : true,
       startDate: startDate ? new Date(startDate) : null,
-      endDate: endDate ? new Date(endDate) : null,
+      endDate: parseEndOfDay(endDate),
     });
+
+    revalidatePath('/');
+    revalidatePath('/promotions');
 
     return NextResponse.json(
       {
@@ -147,6 +187,7 @@ export async function PUT(req: NextRequest) {
     }
 
     await connectToDatabase();
+    await ensureCuratedBannersSeeded();
 
     const updateFields: any = {};
     if (title !== undefined) updateFields.title = title.trim();
@@ -169,41 +210,29 @@ export async function PUT(req: NextRequest) {
     if (displayOrder !== undefined) updateFields.displayOrder = Number(displayOrder);
     if (isActive !== undefined) updateFields.isActive = Boolean(isActive);
     if (startDate !== undefined) updateFields.startDate = startDate ? new Date(startDate) : null;
-    if (endDate !== undefined) updateFields.endDate = endDate ? new Date(endDate) : null;
+    if (endDate !== undefined) updateFields.endDate = parseEndOfDay(endDate);
 
-    const banner = await Banner.findByIdAndUpdate(id, { $set: updateFields }, { new: true });
+    let banner: any = null;
 
-    if (!banner) {
-      // If it's a curated template being saved to DB for the first time
+    if (mongoose.Types.ObjectId.isValid(id) && String(id).length === 24) {
+      banner = await Banner.findByIdAndUpdate(id, { $set: updateFields }, { new: true });
+    } else {
       const template = CURATED_PROMO_SLIDES.find((s) => s.id === id);
       if (template) {
-        const created = await Banner.create({
-          title: title || template.title,
-          subtitle: subtitle ?? template.subtitle,
-          badgeText: badgeText ?? template.badgeText,
-          ctaText: ctaText || template.ctaText,
-          ctaLink: ctaLink || template.ctaLink,
-          image: {
-            url: desktopImageUrl || template.desktopImage,
-            public_id: '',
-          },
-          mobileImage: {
-            url: mobileImageUrl || template.mobileImage || template.desktopImage,
-            public_id: '',
-          },
-          displayOrder: Number(displayOrder ?? template.displayOrder),
-          isActive: isActive !== undefined ? Boolean(isActive) : true,
-          startDate: startDate ? new Date(startDate) : null,
-          endDate: endDate ? new Date(endDate) : null,
-        });
-        return NextResponse.json({
-          success: true,
-          message: 'Banner saved to database.',
-          banner: { ...created.toObject(), id: created._id.toString() },
-        });
+        banner = await Banner.findOneAndUpdate(
+          { title: template.title },
+          { $set: updateFields },
+          { new: true }
+        );
       }
+    }
+
+    if (!banner) {
       return NextResponse.json({ error: 'Banner not found' }, { status: 404 });
     }
+
+    revalidatePath('/');
+    revalidatePath('/promotions');
 
     return NextResponse.json({
       success: true,
@@ -230,7 +259,19 @@ export async function DELETE(req: NextRequest) {
     }
 
     await connectToDatabase();
-    await Banner.findByIdAndDelete(id);
+    await ensureCuratedBannersSeeded();
+
+    if (mongoose.Types.ObjectId.isValid(id) && String(id).length === 24) {
+      await Banner.findByIdAndDelete(id);
+    } else {
+      const template = CURATED_PROMO_SLIDES.find((s) => s.id === id);
+      if (template) {
+        await Banner.findOneAndDelete({ title: template.title });
+      }
+    }
+
+    revalidatePath('/');
+    revalidatePath('/promotions');
 
     return NextResponse.json({
       success: true,

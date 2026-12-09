@@ -39,7 +39,7 @@ export interface IOrder extends Document {
     totalAmount: number;
     currency: string;
   };
-  paymentMethod: 'cod' | 'card' | 'bank_transfer';
+  paymentMethod: 'cod' | 'card' | 'bank_transfer' | 'koko';
   paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
   orderStatus: 'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
   bankDepositSlip?: {
@@ -128,7 +128,7 @@ const OrderSchema = new Schema<IOrder>(
     },
     paymentMethod: {
       type: String,
-      enum: ['cod', 'card', 'bank_transfer'],
+      enum: ['cod', 'card', 'bank_transfer', 'koko'],
       required: true,
     },
     paymentStatus: {

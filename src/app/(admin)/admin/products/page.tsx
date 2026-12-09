@@ -102,7 +102,7 @@ export default function AdminProductsPage() {
     }
 
     const confirmDelete = window.confirm(
-      `Are you sure you want to permanently delete "${product.title}" and its associated inventory records from MongoDB?`
+      `Are you sure you want to permanently delete "${product.title}" and its associated inventory records?`
     );
     if (!confirmDelete) return;
 

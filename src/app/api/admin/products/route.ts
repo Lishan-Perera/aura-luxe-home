@@ -312,7 +312,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        message: 'Product and inventory records created successfully in MongoDB Atlas.',
+        message: 'Product and inventory records created successfully.',
         product: {
           ...product.toObject(),
           id: product._id.toString(),

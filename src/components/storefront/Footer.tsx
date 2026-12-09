@@ -120,40 +120,25 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Explore & Company */}
+          {/* Navigation (3 Clear Links: Home, Shop, Sale) */}
           <div className="lg:col-span-3 space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-widest text-[#E9EDE7]">
-              Aura Luxe Home
+              Navigation
             </h4>
             <ul className="space-y-2.5 text-sm text-[#E9EDE7]/80">
               <li>
+                <Link href="/" className="hover:text-white transition-colors">
+                  Home
+                </Link>
+              </li>
+              <li>
                 <Link href="/shop" className="hover:text-white transition-colors">
-                  Shop All
+                  Shop
                 </Link>
               </li>
               <li>
-                <Link href="/#categories" className="hover:text-white transition-colors">
-                  Categories
-                </Link>
-              </li>
-              <li>
-                <Link href="/#about" className="hover:text-white transition-colors">
-                  About Us
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="hover:text-white transition-colors">
-                  Contact Us
-                </Link>
-              </li>
-              <li>
-                <Link href="/track-order" className="hover:text-white transition-colors">
-                  Track Order
-                </Link>
-              </li>
-              <li>
-                <Link href="/admin/login" className="hover:text-white transition-colors">
-                  Staff Portal
+                <Link href="/promotions" className="hover:text-white transition-colors">
+                  Sale
                 </Link>
               </li>
             </ul>
@@ -198,7 +183,7 @@ export default function Footer() {
                 Aura Luxe Home • Sri Lanka
               </p>
               <p className="text-[11px] text-[#E9EDE7]/70">
-                Islandwide White-Glove Delivery to all 25 Districts
+                Islandwide White-Glove Delivery • KOKO Payment Accepted (3 Interest-Free Installments)
               </p>
             </div>
 

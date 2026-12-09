@@ -359,7 +359,7 @@ export default function NewProductPage() {
         throw new Error(data.error || 'Failed to save product in database.');
       }
 
-      setSuccessMessage('✨ Product successfully created and stored in MongoDB Atlas!');
+      setSuccessMessage('✨ Product successfully created and published!');
       setTimeout(() => {
         router.push('/admin/products');
       }, 1500);
@@ -388,7 +388,7 @@ export default function NewProductPage() {
               Add New Handcrafted Piece
             </h1>
             <p className="text-xs text-forest-600 mt-0.5">
-              Create and publish Ceylon teak furniture, artisan lighting, and decor pieces to MongoDB Atlas.
+              Create and publish Ceylon teak furniture, artisan lighting, and decor pieces.
             </p>
           </div>
         </div>

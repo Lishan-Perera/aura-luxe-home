@@ -10,6 +10,9 @@ interface ProductPageProps {
   };
 }
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function generateMetadata({ params }: ProductPageProps) {
   const product = await getProductBySlug(params.slug);
   if (!product) return { title: 'Product Not Found | Aura Luxe Home' };

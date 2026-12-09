@@ -19,6 +19,9 @@ interface ShopPageProps {
   };
 }
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export default async function ShopPage({ searchParams }: ShopPageProps) {
   const currentRoom = searchParams.room || '';
   const currentCategory = searchParams.category || '';

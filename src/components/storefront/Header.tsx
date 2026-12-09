@@ -4,44 +4,73 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, User, ShoppingBag, Menu, X, ChevronDown } from 'lucide-react';
-import { useCartStore } from '@/store/useCartStore';
+import { Search, User, Menu, X, ChevronDown, Home, Store, Tag } from 'lucide-react';
 
-const SIMPLE_CATEGORIES = [
-  { name: 'Living Room', href: '/shop?room=Living+Room' },
-  { name: 'Bedroom', href: '/shop?room=Bedroom' },
-  { name: 'Dining & Kitchen', href: '/shop?room=Dining+%26+Kitchen' },
-  { name: 'Lighting', href: '/shop?room=Luxury+Lighting' },
-  { name: 'Home Décor', href: '/shop?room=Artisanal+Decor' },
-  { name: 'Rugs & Textiles', href: '/shop?room=Rugs+%26+Textiles' },
+interface NavCategory {
+  id: string;
+  name: string;
+  slug?: string;
+}
+
+const DEFAULT_CATEGORIES: NavCategory[] = [
+  { id: 'Living Room', name: 'Living Room' },
+  { id: 'Bedroom', name: 'Bedroom' },
+  { id: 'Dining & Kitchen', name: 'Dining & Kitchen' },
+  { id: 'Luxury Lighting', name: 'Luxury Lighting' },
+  { id: 'Artisanal Decor', name: 'Artisanal Decor' },
+  { id: 'Rugs & Textiles', name: 'Rugs & Textiles' },
 ];
 
 export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
-  const { openCart, getItemCount } = useCartStore();
 
-  const [mounted, setMounted] = useState(false);
   const [isAtTop, setIsAtTop] = useState(true);
   const [isHidden, setIsHidden] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [categoriesOpen, setCategoriesOpen] = useState(false);
-  const [mobileCategoriesOpen, setMobileCategoriesOpen] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
+  const [mobileShopOpen, setMobileShopOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [categories, setCategories] = useState<NavCategory[]>(DEFAULT_CATEGORIES);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lastScrollY = useRef(0);
+  const shopHoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleShopMouseEnter = () => {
+    if (shopHoverTimeoutRef.current) {
+      clearTimeout(shopHoverTimeoutRef.current);
+      shopHoverTimeoutRef.current = null;
+    }
+    setShopOpen(true);
+  };
+
+  const handleShopMouseLeave = () => {
+    shopHoverTimeoutRef.current = setTimeout(() => {
+      setShopOpen(false);
+    }, 150);
+  };
 
   useEffect(() => {
-    setMounted(true);
     fetch('/api/auth/me')
       .then((res) => res.json())
       .then((data) => setIsAuthenticated(Boolean(data?.user)))
       .catch(() => setIsAuthenticated(false));
   }, [pathname]);
+
+  useEffect(() => {
+    fetch('/api/categories')
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data?.categories) && data.categories.length > 0) {
+          setCategories(data.categories);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Smart scroll behavior:
   // - Very top: Warm Ivory (#FBF8F3), visible
@@ -61,7 +90,7 @@ export default function Header() {
         setIsAtTop(false);
         if (currentY > 80 && delta > 6) {
           setIsHidden(true);
-          setCategoriesOpen(false);
+          setShopOpen(false);
           setSearchOpen(false);
         } else if (delta < -4) {
           setIsHidden(false);
@@ -87,19 +116,19 @@ export default function Header() {
 
   useEffect(() => {
     setMobileMenuOpen(false);
-    setCategoriesOpen(false);
+    setShopOpen(false);
     setSearchOpen(false);
   }, [pathname]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setCategoriesOpen(false);
+        setShopOpen(false);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setCategoriesOpen(false);
+        setShopOpen(false);
         setSearchOpen(false);
         setMobileMenuOpen(false);
       }
@@ -127,8 +156,6 @@ export default function Header() {
     router.push(`/shop?search=${encodeURIComponent(q)}`);
   };
 
-  const itemCount = mounted ? getItemCount() : 0;
-
   return (
     <>
       <header
@@ -136,14 +163,36 @@ export default function Header() {
           isHidden && !mobileMenuOpen ? '-translate-y-full' : 'translate-y-0'
         } ${
           isAtTop
-            ? 'bg-[#FBF8F3] border-[#D9D9D4]/70'
+            ? 'bg-white border-[#D9D9D4]/70'
             : 'bg-white border-[#D9D9D4] shadow-subtle'
         }`}
       >
+        {/* Top Scrolling Announcement Ticker */}
+        <div className="bg-[#123C2F] text-white text-[10px] sm:text-[11px] font-medium tracking-wider uppercase py-1.5 overflow-hidden border-b border-white/10">
+          <div className="animate-marquee whitespace-nowrap flex items-center gap-8">
+            <span>ISLANDWIDE DELIVERY ACROSS SRI LANKA</span>
+            <span>•</span>
+            <span>ORDER DIRECTLY VIA WHATSAPP</span>
+            <span>•</span>
+            <span>KOKO PAYMENT ACCEPTED (3 INTEREST-FREE INSTALLMENTS)</span>
+            <span>•</span>
+            <span>HANDCRAFTED CEYLON TEAK &amp; LUXURY HOME DÉCOR</span>
+            <span>•</span>
+            <span>ISLANDWIDE DELIVERY ACROSS SRI LANKA</span>
+            <span>•</span>
+            <span>ORDER DIRECTLY VIA WHATSAPP</span>
+            <span>•</span>
+            <span>KOKO PAYMENT ACCEPTED (3 INTEREST-FREE INSTALLMENTS)</span>
+            <span>•</span>
+            <span>HANDCRAFTED CEYLON TEAK &amp; LUXURY HOME DÉCOR</span>
+          </div>
+        </div>
+
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="h-18 sm:h-20 flex items-center justify-between gap-4 py-3">
+          {/* Top Row: Logo (Left) + Pill Search Bar (Center) + Profile (Right) */}
+          <div className="flex items-center justify-between gap-4 py-3 sm:py-3.5">
             {/* Left: Mobile Menu Toggle + Original Logo */}
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
@@ -171,128 +220,137 @@ export default function Header() {
               </Link>
             </div>
 
-            {/* Center: Clean 4-Item Navigation (Desktop) */}
-            <nav className="hidden lg:flex items-center gap-9 text-sm font-medium text-[#333333]">
-              <Link
-                href="/"
-                className={`py-1 transition-colors hover:text-[#123C2F] ${
-                  pathname === '/' ? 'text-[#123C2F] font-semibold border-b-2 border-[#123C2F]' : ''
-                }`}
+            {/* Center: Always-Visible Pill Search Bar (Desktop) */}
+            <form
+              onSubmit={handleSearchSubmit}
+              className="hidden lg:flex flex-1 max-w-xl mx-6 items-center bg-white border border-[#D9D9D4] focus-within:border-[#123C2F] rounded-full overflow-hidden shadow-xs transition-colors"
+            >
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search"
+                className="w-full pl-5 pr-3 py-2.5 text-sm bg-transparent text-[#333333] placeholder:text-[#666666] focus:outline-none"
+              />
+              <button
+                type="submit"
+                aria-label="Search products"
+                className="px-5 py-2.5 bg-[#123C2F] hover:bg-[#0D2E24] text-white transition-colors flex items-center justify-center shrink-0"
               >
-                Home
-              </Link>
+                <Search className="w-4 h-4 stroke-[2]" />
+              </button>
+            </form>
 
+            {/* Right: Profile Link */}
+            <div className="flex items-center shrink-0">
               <Link
-                href="/shop"
-                className={`py-1 transition-colors hover:text-[#123C2F] ${
-                  pathname === '/shop' ? 'text-[#123C2F] font-semibold border-b-2 border-[#123C2F]' : ''
-                }`}
+                href={isAuthenticated ? '/profile' : '/auth/login?redirect=/profile'}
+                className="inline-flex items-center gap-2 px-2.5 py-1.5 text-[#123C2F] hover:bg-[#E9EDE7] rounded-md transition-colors text-xs sm:text-sm font-medium"
+                aria-label="Profile"
               >
-                Shop
+                <User className="w-5 h-5 stroke-[1.75]" />
+                <span className="hidden sm:inline">
+                  {isAuthenticated ? 'Profile' : 'Log in'}
+                </span>
               </Link>
+            </div>
+          </div>
 
-              {/* Clean Single-Column Categories Dropdown */}
-              <div className="relative" ref={dropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => setCategoriesOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1 py-1 text-[#333333] hover:text-[#123C2F] transition-colors"
-                  aria-expanded={categoriesOpen}
-                >
-                  <span>Categories</span>
-                  <ChevronDown
-                    className={`w-4 h-4 transition-transform duration-150 ${
-                      categoriesOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
+          {/* Mobile / Tablet Pill Search Bar */}
+          <div className="lg:hidden pb-3">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex items-center bg-white border border-[#D9D9D4] focus-within:border-[#123C2F] rounded-full overflow-hidden shadow-xs"
+            >
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search"
+                className="w-full pl-4 pr-3 py-2 text-sm bg-transparent text-[#333333] placeholder:text-[#666666] focus:outline-none"
+              />
+              <button
+                type="submit"
+                aria-label="Search products"
+                className="px-4 py-2 bg-[#123C2F] hover:bg-[#0D2E24] text-white transition-colors flex items-center justify-center shrink-0"
+              >
+                <Search className="w-4 h-4 stroke-[2]" />
+              </button>
+            </form>
+          </div>
 
-                {categoriesOpen && (
-                  <div className="absolute left-0 top-full mt-3 w-52 bg-white border border-[#D9D9D4] rounded-lg py-2 shadow-luxury animate-fadeIn z-50">
-                    {SIMPLE_CATEGORIES.map((cat) => (
+          {/* Bottom Row: Navigation Links Below Search Bar (Home, Shop Dropdown, Sale) */}
+          <nav className="hidden lg:flex items-center justify-center gap-10 pb-2.5 pt-0.5 text-xs sm:text-sm font-medium text-[#333333]">
+            <Link
+              href="/"
+              className={`inline-flex items-center gap-1.5 py-1 transition-colors hover:text-[#123C2F] ${
+                pathname === '/' ? 'text-[#123C2F] font-semibold border-b-2 border-[#123C2F]' : ''
+              }`}
+            >
+              <Home className="w-4 h-4 stroke-[1.75]" />
+              <span>Home</span>
+            </Link>
+
+            {/* Shop Dropdown with all product categories (opens automatically on cursor hover) */}
+            <div
+              className="relative"
+              ref={dropdownRef}
+              onMouseEnter={handleShopMouseEnter}
+              onMouseLeave={handleShopMouseLeave}
+            >
+              <button
+                type="button"
+                onClick={() => setShopOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 py-1 transition-colors hover:text-[#123C2F] ${
+                  pathname === '/shop' ? 'text-[#123C2F] font-semibold border-b-2 border-[#123C2F]' : 'text-[#333333]'
+                }`}
+                aria-expanded={shopOpen}
+              >
+                <Store className="w-4 h-4 stroke-[1.75]" />
+                <span>Shop</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                    shopOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {shopOpen && (
+                <div className="absolute left-1/2 -translate-x-1/2 top-full pt-2 w-56 z-50">
+                  <div className="bg-white border border-[#D9D9D4] rounded-lg py-2 shadow-luxury animate-fadeIn">
+                    <Link
+                      href="/shop"
+                      onClick={() => setShopOpen(false)}
+                      className="block px-4 py-2 text-sm font-semibold text-[#123C2F] hover:bg-[#E9EDE7] border-b border-[#D9D9D4]/60 mb-1 transition-colors"
+                    >
+                      All Products
+                    </Link>
+                    {categories.map((cat) => (
                       <Link
-                        key={cat.name}
-                        href={cat.href}
-                        onClick={() => setCategoriesOpen(false)}
+                        key={cat.id}
+                        href={`/shop?room=${encodeURIComponent(cat.name)}`}
+                        onClick={() => setShopOpen(false)}
                         className="block px-4 py-2 text-sm text-[#333333] hover:bg-[#E9EDE7] hover:text-[#123C2F] transition-colors"
                       >
                         {cat.name}
                       </Link>
                     ))}
                   </div>
-                )}
-              </div>
-
-              <Link
-                href="/contact"
-                className={`py-1 transition-colors hover:text-[#123C2F] ${
-                  pathname === '/contact' ? 'text-[#123C2F] font-semibold border-b-2 border-[#123C2F]' : ''
-                }`}
-              >
-                Contact
-              </Link>
-            </nav>
-
-            {/* Right: Search, Account, Shopping Bag */}
-            <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setSearchOpen((prev) => !prev)}
-                className="p-1.5 sm:p-2 text-[#123C2F] hover:bg-[#E9EDE7] rounded-md transition-colors"
-                aria-label="Search products"
-              >
-                <Search className="w-5 h-5 stroke-[1.75]" />
-              </button>
-
-              <Link
-                href={isAuthenticated ? '/account' : '/auth/login'}
-                className="p-1.5 sm:p-2 text-[#123C2F] hover:bg-[#E9EDE7] rounded-md transition-colors"
-                aria-label="Account"
-              >
-                <User className="w-5 h-5 stroke-[1.75]" />
-              </Link>
-
-              <button
-                type="button"
-                onClick={openCart}
-                className="inline-flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2.5 py-1.5 sm:py-2 text-[#123C2F] hover:bg-[#E9EDE7] rounded-md transition-colors"
-                aria-label="Open shopping bag"
-              >
-                <ShoppingBag className="w-5 h-5 stroke-[1.75]" />
-                <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wider">
-                  Bag
-                </span>
-                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#123C2F] text-white text-[11px] font-semibold inline-flex items-center justify-center">
-                  {itemCount}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Clean Inline Search Bar */}
-          {searchOpen && (
-            <div className="pb-4 animate-fadeIn">
-              <form onSubmit={handleSearchSubmit} className="relative max-w-xl mx-auto flex gap-2">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-[#666666] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    ref={searchInputRef}
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search chairs, lighting, vases, teak..."
-                    className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-[#D9D9D4] rounded-md text-[#333333] placeholder:text-[#666666] focus:outline-none focus:border-[#123C2F]"
-                  />
                 </div>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 bg-[#123C2F] hover:bg-[#0D2E24] text-white text-sm font-medium rounded-md transition-colors"
-                >
-                  Search
-                </button>
-              </form>
+              )}
             </div>
-          )}
+
+            <Link
+              href="/promotions"
+              className={`inline-flex items-center gap-1.5 py-1 transition-colors hover:text-[#123C2F] ${
+                pathname === '/promotions' ? 'text-[#123C2F] font-semibold border-b-2 border-[#123C2F]' : ''
+              }`}
+            >
+              <Tag className="w-4 h-4 stroke-[1.75]" />
+              <span>Sale</span>
+            </Link>
+          </nav>
         </div>
       </header>
 
@@ -345,35 +403,34 @@ export default function Header() {
                   Home
                 </Link>
 
-                <Link
-                  href="/shop"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`block px-3 py-2.5 rounded-md transition-colors ${
-                    pathname === '/shop' ? 'bg-[#E9EDE7] text-[#123C2F] font-semibold' : 'hover:bg-[#E9EDE7]/60'
-                  }`}
-                >
-                  Shop
-                </Link>
-
                 <div>
                   <button
                     type="button"
-                    onClick={() => setMobileCategoriesOpen((prev) => !prev)}
-                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-[#E9EDE7]/60 transition-colors"
+                    onClick={() => setMobileShopOpen((prev) => !prev)}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-md transition-colors ${
+                      pathname === '/shop' ? 'bg-[#E9EDE7] text-[#123C2F] font-semibold' : 'hover:bg-[#E9EDE7]/60'
+                    }`}
                   >
-                    <span>Categories</span>
+                    <span>Shop</span>
                     <ChevronDown
                       className={`w-4 h-4 transition-transform ${
-                        mobileCategoriesOpen ? 'rotate-180' : ''
+                        mobileShopOpen ? 'rotate-180' : ''
                       }`}
                     />
                   </button>
-                  {mobileCategoriesOpen && (
+                  {mobileShopOpen && (
                     <div className="pl-4 mt-1 space-y-1 border-l border-[#D9D9D4] ml-3">
-                      {SIMPLE_CATEGORIES.map((cat) => (
+                      <Link
+                        href="/shop"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="block px-3 py-2 text-sm font-semibold text-[#123C2F] rounded-md hover:bg-[#E9EDE7]/60"
+                      >
+                        All Products
+                      </Link>
+                      {categories.map((cat) => (
                         <Link
-                          key={cat.name}
-                          href={cat.href}
+                          key={cat.id}
+                          href={`/shop?room=${encodeURIComponent(cat.name)}`}
                           onClick={() => setMobileMenuOpen(false)}
                           className="block px-3 py-2 text-sm text-[#333333] hover:text-[#123C2F] rounded-md hover:bg-[#E9EDE7]/60"
                         >
@@ -385,20 +442,20 @@ export default function Header() {
                 </div>
 
                 <Link
-                  href="/contact"
+                  href="/promotions"
                   onClick={() => setMobileMenuOpen(false)}
                   className={`block px-3 py-2.5 rounded-md transition-colors ${
-                    pathname === '/contact' ? 'bg-[#E9EDE7] text-[#123C2F] font-semibold' : 'hover:bg-[#E9EDE7]/60'
+                    pathname === '/promotions' ? 'bg-[#E9EDE7] text-[#123C2F] font-semibold' : 'hover:bg-[#E9EDE7]/60'
                   }`}
                 >
-                  Contact
+                  Sale
                 </Link>
               </nav>
             </div>
 
             <div className="pt-6 border-t border-[#D9D9D4] space-y-2 text-sm">
               <Link
-                href={isAuthenticated ? '/account' : '/auth/login'}
+                href={isAuthenticated ? '/profile' : '/auth/login?redirect=/profile'}
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center gap-2.5 px-3 py-2.5 rounded-md text-[#123C2F] hover:bg-[#E9EDE7] transition-colors font-medium"
               >

@@ -1,28 +1,69 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PromoSlide } from '@/lib/data/banners';
 
 interface CompactPromoSliderProps {
   slides: PromoSlide[];
 }
 
+/**
+ * Exact tangent circular-arc scalloped notch SVG matching the reference cutout tab.
+ * Blends seamlessly with the #FFFFFF page background so it appears carved into the banner edge.
+ */
+function ScallopedNotchSvg({ side }: { side: 'left' | 'right' }) {
+  return (
+    <svg
+      viewBox="0 0 44 104"
+      className={`w-9 h-[84px] sm:w-11 sm:h-[104px] block ${
+        side === 'left' ? '-scale-x-100' : ''
+      }`}
+      aria-hidden="true"
+    >
+      <path
+        d="M 44 0 L 44 12.05 A 16 16 0 0 1 28.8 28.03 A 24 24 0 0 0 28.8 75.97 A 16 16 0 0 1 44 91.95 L 44 104 Z"
+        fill="#FFFFFF"
+      />
+    </svg>
+  );
+}
+
 export default function CompactPromoSlider({ slides }: CompactPromoSliderProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const totalSlides = slides?.length || 0;
+  const hasMultiple = totalSlides > 1;
+
+  // Build extended track with 2 clones on each side for seamless infinite 3-panel peek sliding
+  const extendedSlides = useMemo(() => {
+    if (!slides || totalSlides === 0) return [];
+    if (totalSlides === 1) return slides;
+    const prev2 = slides[(totalSlides - 2 + totalSlides) % totalSlides];
+    const prev1 = slides[totalSlides - 1];
+    const next1 = slides[0];
+    const next2 = slides[1 % totalSlides];
+    return [prev2, prev1, ...slides, next1, next2];
+  }, [slides, totalSlides]);
+
+  // Real slide 0 starts at trackIndex = 2 when hasMultiple
+  const [trackIndex, setTrackIndex] = useState(hasMultiple ? 2 : 0);
+  const [enableTransition, setEnableTransition] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [dragOffsetPx, setDragOffsetPx] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
 
-  // Touch tracking for mobile swipe
-  const touchStartXRef = useRef<number | null>(null);
-  const touchEndXRef = useRef<number | null>(null);
+  const isAnimatingRef = useRef(false);
+  const dragStartXRef = useRef<number | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const snapTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const totalSlides = slides?.length || 0;
+  // Derive active real index (0 .. totalSlides - 1)
+  const activeRealIndex = hasMultiple
+    ? ((trackIndex - 2) % totalSlides + totalSlides) % totalSlides
+    : 0;
 
-  // Check for prefers-reduced-motion
   useEffect(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
       const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -33,61 +74,113 @@ export default function CompactPromoSlider({ slides }: CompactPromoSliderProps) 
     }
   }, []);
 
+  // Seamless boundary snap after CSS glide finishes
+  const scheduleBoundarySnap = useCallback(
+    (targetIdx: number) => {
+      if (!hasMultiple) return;
+      if (snapTimeoutRef.current) clearTimeout(snapTimeoutRef.current);
+
+      const duration = reducedMotion ? 20 : 660;
+      snapTimeoutRef.current = setTimeout(() => {
+        isAnimatingRef.current = false;
+        if (targetIdx >= totalSlides + 2) {
+          setEnableTransition(false);
+          setTrackIndex(2 + (targetIdx - (totalSlides + 2)));
+        } else if (targetIdx <= 1) {
+          setEnableTransition(false);
+          setTrackIndex(totalSlides + targetIdx);
+        }
+      }, duration);
+    },
+    [hasMultiple, totalSlides, reducedMotion]
+  );
+
+  // Re-enable CSS transition right after an instant boundary snap
+  useEffect(() => {
+    if (!enableTransition) {
+      const raf1 = requestAnimationFrame(() => {
+        const raf2 = requestAnimationFrame(() => {
+          setEnableTransition(true);
+        });
+        return () => cancelAnimationFrame(raf2);
+      });
+      return () => cancelAnimationFrame(raf1);
+    }
+  }, [enableTransition]);
+
+  useEffect(() => {
+    return () => {
+      if (snapTimeoutRef.current) clearTimeout(snapTimeoutRef.current);
+    };
+  }, []);
+
+  const moveToTrackIndex = useCallback(
+    (nextIdx: number) => {
+      if (!hasMultiple || isAnimatingRef.current) return;
+      isAnimatingRef.current = true;
+      setEnableTransition(!reducedMotion);
+      setTrackIndex(nextIdx);
+      scheduleBoundarySnap(nextIdx);
+    },
+    [hasMultiple, reducedMotion, scheduleBoundarySnap]
+  );
+
   const goToNext = useCallback(() => {
-    if (totalSlides === 0) return;
-    setCurrentIndex((prev) => (prev + 1) % totalSlides);
-  }, [totalSlides]);
+    moveToTrackIndex(trackIndex + 1);
+  }, [moveToTrackIndex, trackIndex]);
 
   const goToPrev = useCallback(() => {
-    if (totalSlides === 0) return;
-    setCurrentIndex((prev) => (prev - 1 + totalSlides) % totalSlides);
-  }, [totalSlides]);
+    moveToTrackIndex(trackIndex - 1);
+  }, [moveToTrackIndex, trackIndex]);
 
-  const goToSlide = (idx: number) => {
-    setCurrentIndex(idx);
+  const goToSlide = (realIdx: number) => {
+    if (!hasMultiple || realIdx === activeRealIndex) return;
+    moveToTrackIndex(realIdx + 2);
   };
 
-  // Auto-rotation timer (5 seconds)
+  // Automatic rotation every 4.5s
   useEffect(() => {
-    if (totalSlides <= 1 || isPaused || reducedMotion) {
+    if (!hasMultiple || isPaused || reducedMotion || isDragging) {
       if (timerRef.current) clearInterval(timerRef.current);
       return;
     }
 
     timerRef.current = setInterval(() => {
       goToNext();
-    }, 5000);
+    }, 4500);
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [totalSlides, isPaused, reducedMotion, goToNext]);
+  }, [hasMultiple, isPaused, reducedMotion, isDragging, goToNext]);
 
-  // Touch swipe handlers
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartXRef.current = e.targetTouches[0].clientX;
-    touchEndXRef.current = null;
+  // Unified Touch & Mouse Drag Handlers for smooth manual swipe
+  const handleDragStart = (clientX: number) => {
+    if (!hasMultiple || isAnimatingRef.current) return;
+    dragStartXRef.current = clientX;
+    setIsDragging(true);
+    setDragOffsetPx(0);
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    touchEndXRef.current = e.targetTouches[0].clientX;
+  const handleDragMove = (clientX: number) => {
+    if (!isDragging || dragStartXRef.current === null) return;
+    const delta = clientX - dragStartXRef.current;
+    // Apply gentle resistance for a refined tactile feel
+    setDragOffsetPx(delta * 0.85);
   };
 
-  const handleTouchEnd = () => {
-    if (!touchStartXRef.current || !touchEndXRef.current) return;
-    const distance = touchStartXRef.current - touchEndXRef.current;
-    const minSwipeDistance = 45;
+  const handleDragEnd = () => {
+    if (!isDragging) return;
+    const finalDelta = dragOffsetPx;
+    setIsDragging(false);
+    setDragOffsetPx(0);
+    dragStartXRef.current = null;
 
-    if (distance > minSwipeDistance) {
-      // Swiped left -> next slide
+    if (finalDelta < -45) {
       goToNext();
-    } else if (distance < -minSwipeDistance) {
-      // Swiped right -> previous slide
+    } else if (finalDelta > 45) {
       goToPrev();
     }
-
-    touchStartXRef.current = null;
-    touchEndXRef.current = null;
   };
 
   if (!slides || totalSlides === 0) {
@@ -97,131 +190,165 @@ export default function CompactPromoSlider({ slides }: CompactPromoSliderProps) 
   return (
     <section
       aria-label="Promotional Carousel"
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2 sm:pt-6 sm:pb-3"
+      className="w-full bg-white overflow-hidden pt-4 pb-3 sm:pt-5 sm:pb-4 select-none [--slide-w:92%] sm:[--slide-w:86%] lg:[--slide-w:58%]"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => {
+        setIsPaused(false);
+        if (isDragging) handleDragEnd();
+      }}
+      onFocus={() => setIsPaused(true)}
+      onBlur={() => setIsPaused(false)}
     >
-      {/* Centered compact landscape container (~3:1 aspect ratio at desktop, ~960px by ~320px) */}
+      {/* Viewport Container */}
       <div
-        className="relative max-w-[1000px] mx-auto rounded-lg sm:rounded-xl overflow-hidden border border-[#D9D9D4] shadow-sm bg-[#123C2F]/5 group"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-        onFocus={() => setIsPaused(true)}
-        onBlur={() => setIsPaused(false)}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
+        className="relative w-full max-w-[1640px] mx-auto overflow-hidden cursor-grab active:cursor-grabbing"
+        onTouchStart={(e) => handleDragStart(e.targetTouches[0].clientX)}
+        onTouchMove={(e) => handleDragMove(e.targetTouches[0].clientX)}
+        onTouchEnd={handleDragEnd}
+        onMouseDown={(e) => {
+          // Ignore drag start when clicking buttons or links
+          if ((e.target as HTMLElement).closest('a, button')) return;
+          handleDragStart(e.clientX);
+        }}
+        onMouseMove={(e) => handleDragMove(e.clientX)}
+        onMouseUp={handleDragEnd}
       >
-        {/* Aspect Ratio Box: ~3:1 on desktop, ~16:9 on mobile */}
-        <div className="relative w-full h-[200px] sm:h-[260px] md:h-[300px] lg:h-[320px] overflow-hidden">
-          {slides.map((slide, index) => {
-            const isActive = index === currentIndex;
+        {/* Smooth Horizontal Sliding Track */}
+        <div
+          className={`flex w-full will-change-transform ${
+            enableTransition && !isDragging
+              ? 'transition-transform duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+              : ''
+          }`}
+          style={{
+            transform: `translate3d(calc(50% - (${trackIndex} + 0.5) * var(--slide-w) + ${dragOffsetPx}px), 0, 0)`,
+          }}
+        >
+          {extendedSlides.map((slide, idx) => {
+            const isCenter = idx === trackIndex;
+            const isPrevPeek = idx === trackIndex - 1;
+            const isNextPeek = idx === trackIndex + 1;
+
             return (
               <div
-                key={slide.id || index}
-                aria-hidden={!isActive}
-                className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-                  isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
-                }`}
+                key={`${slide.id || 'slide'}-${idx}`}
+                aria-hidden={!isCenter}
+                className="shrink-0 basis-[var(--slide-w)] px-1.5 sm:px-2.5"
               >
-                {/* Background Banner Image */}
-                <div className="absolute inset-0 bg-[#123C2F]">
+                <div
+                  onClick={() => {
+                    if (isPrevPeek) goToPrev();
+                    if (isNextPeek) goToNext();
+                  }}
+                  className={`relative w-full h-[205px] sm:h-[265px] lg:h-[310px] rounded-2xl overflow-hidden bg-[#123C2F] transition-all duration-500 ${
+                    isCenter
+                      ? 'opacity-100 scale-100'
+                      : 'opacity-85 scale-[0.985] hover:opacity-95 cursor-pointer'
+                  }`}
+                >
                   {/* Desktop Image */}
                   <Image
                     src={slide.desktopImage}
-                    alt={slide.title}
+                    alt={slide.title || 'Promotional Banner'}
                     fill
-                    priority={index === 0}
-                    sizes="(max-width: 768px) 100vw, 1000px"
-                    className="object-cover object-center hidden sm:block"
+                    priority={isCenter}
+                    draggable={false}
+                    sizes="(max-width: 1024px) 92vw, 860px"
+                    className={`object-cover object-center hidden sm:block transition-transform duration-700 ease-out ${
+                      isCenter ? 'scale-100' : 'scale-105'
+                    }`}
                   />
-                  {/* Mobile Image (if available, else fallback to desktop image) */}
+                  {/* Mobile Image */}
                   <Image
                     src={slide.mobileImage || slide.desktopImage}
-                    alt={slide.title}
+                    alt={slide.title || 'Promotional Banner'}
                     fill
-                    priority={index === 0}
-                    sizes="100vw"
+                    priority={isCenter}
+                    draggable={false}
+                    sizes="94vw"
                     className="object-cover object-center sm:hidden"
                   />
 
-                  {/* Sophisticated Luxury Dark Vignette / Gradient for maximum text readability */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#123C2F]/85 via-[#123C2F]/50 to-transparent" />
-                </div>
-
-                {/* Promotional Content Overlay */}
-                <div className="relative h-full flex flex-col justify-center px-6 sm:px-10 lg:px-12 text-white max-w-xl z-20 space-y-2 sm:space-y-3">
-                  {slide.badgeText && (
-                    <span className="inline-block text-[10px] sm:text-xs font-semibold tracking-wider text-[#E9EDE7] uppercase bg-white/15 backdrop-blur-sm px-2.5 py-0.5 rounded border border-white/20 self-start">
-                      {slide.badgeText}
-                    </span>
-                  )}
-
-                  <h2 className="text-lg sm:text-2xl lg:text-3xl font-semibold tracking-tight text-white leading-tight drop-shadow-sm">
-                    {slide.title}
-                  </h2>
-
-                  {slide.subtitle && (
-                    <p className="text-xs sm:text-sm text-[#FBF8F3]/90 line-clamp-2 max-w-md font-light leading-relaxed">
-                      {slide.subtitle}
-                    </p>
-                  )}
-
-                  <div className="pt-1 sm:pt-2">
+                  {/* Clickable Link Overlay on Active Banner */}
+                  {isCenter && (
                     <Link
                       href={slide.ctaLink || '/shop'}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 sm:px-5 sm:py-2.5 rounded-md bg-white hover:bg-[#FBF8F3] text-[#123C2F] text-xs sm:text-sm font-semibold transition-colors shadow-sm"
-                    >
-                      <span>{slide.ctaText || 'Shop Now'}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
+                      aria-label={slide.title || 'Shop promotional banner'}
+                      className="absolute inset-0 z-10"
+                    />
+                  )}
+
+                  {/* Scalloped Curved Edge Cutout Controls (Active Center Card) */}
+                  {hasMultiple && (
+                    <>
+                      {/* Left Scalloped Cutout Button */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          goToPrev();
+                        }}
+                        tabIndex={isCenter ? 0 : -1}
+                        aria-label="Previous slide"
+                        className={`group/nav absolute -left-[1px] top-1/2 -translate-y-1/2 z-20 flex items-center justify-center transition-opacity duration-300 focus:outline-none ${
+                          isCenter ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                        }`}
+                      >
+                        <ScallopedNotchSvg side="left" />
+                        <span className="absolute left-1.5 sm:left-2.5 flex items-center justify-center text-[#123C2F] transition-transform duration-200 group-hover/nav:-translate-x-0.5 group-active/nav:scale-90">
+                          <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.25]" />
+                        </span>
+                      </button>
+
+                      {/* Right Scalloped Cutout Button */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          goToNext();
+                        }}
+                        tabIndex={isCenter ? 0 : -1}
+                        aria-label="Next slide"
+                        className={`group/nav absolute -right-[1px] top-1/2 -translate-y-1/2 z-20 flex items-center justify-center transition-opacity duration-300 focus:outline-none ${
+                          isCenter ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                        }`}
+                      >
+                        <ScallopedNotchSvg side="right" />
+                        <span className="absolute right-1.5 sm:right-2.5 flex items-center justify-center text-[#123C2F] transition-transform duration-200 group-hover/nav:translate-x-0.5 group-active/nav:scale-90">
+                          <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.25]" />
+                        </span>
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
-
-        {/* Previous & Next Arrow Controls */}
-        {totalSlides > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={goToPrev}
-              aria-label="Previous promotional slide"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 hover:bg-white text-[#123C2F] flex items-center justify-center shadow-md transition-all sm:opacity-90 sm:hover:opacity-100"
-            >
-              <ChevronLeft className="w-5 h-5 -ml-0.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={goToNext}
-              aria-label="Next promotional slide"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 hover:bg-white text-[#123C2F] flex items-center justify-center shadow-md transition-all sm:opacity-90 sm:hover:opacity-100"
-            >
-              <ChevronRight className="w-5 h-5 ml-0.5" />
-            </button>
-
-            {/* Slide Indicator Dots */}
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 px-2 py-1 rounded-full bg-black/20 backdrop-blur-xs">
-              {slides.map((_, dotIdx) => (
-                <button
-                  key={dotIdx}
-                  type="button"
-                  onClick={() => goToSlide(dotIdx)}
-                  aria-label={`Go to slide ${dotIdx + 1}`}
-                  aria-current={dotIdx === currentIndex ? 'true' : 'false'}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${
-                    dotIdx === currentIndex
-                      ? 'w-5 sm:w-6 bg-white'
-                      : 'w-1.5 bg-white/50 hover:bg-white/80'
-                  }`}
-                />
-              ))}
-            </div>
-          </>
-        )}
       </div>
+
+      {/* Bottom Horizontal Dash Indicators */}
+      {hasMultiple && (
+        <div className="flex items-center justify-center gap-2 mt-3.5">
+          {slides.map((_, dotIdx) => {
+            const isActive = dotIdx === activeRealIndex;
+            return (
+              <button
+                key={dotIdx}
+                type="button"
+                onClick={() => goToSlide(dotIdx)}
+                aria-label={`Go to banner ${dotIdx + 1}`}
+                aria-current={isActive ? 'true' : 'false'}
+                className={`h-1 rounded-full transition-all duration-500 ${
+                  isActive
+                    ? 'w-9 sm:w-11 bg-[#123C2F]'
+                    : 'w-6 sm:w-8 bg-[#D9D9D4] hover:bg-[#123C2F]/40'
+                }`}
+              />
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
-

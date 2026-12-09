@@ -170,6 +170,7 @@ export default function AdminPromotionsPage() {
     setUploadingImage(true);
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('folder', 'banners');
 
     try {
       const res = await fetch('/api/admin/upload', {
@@ -177,28 +178,40 @@ export default function AdminPromotionsPage() {
         body: formData,
       });
       const data = await res.json();
-      if (!res.ok || !data.secure_url) {
+      const uploadedUrl = data?.image?.url || data?.secure_url || data?.url;
+      const uploadedPublicId = data?.image?.public_id || data?.public_id || '';
+
+      if (!res.ok || !uploadedUrl) {
         throw new Error(data.error || 'Image upload failed');
       }
 
       if (target === 'desktop') {
-        setBannerForm((prev) => ({ ...prev, desktopImageUrl: data.secure_url }));
+        setBannerForm((prev) => ({
+          ...prev,
+          desktopImageUrl: uploadedUrl,
+          desktopPublicId: uploadedPublicId,
+        }));
       } else {
-        setBannerForm((prev) => ({ ...prev, mobileImageUrl: data.secure_url }));
+        setBannerForm((prev) => ({
+          ...prev,
+          mobileImageUrl: uploadedUrl,
+          mobilePublicId: uploadedPublicId,
+        }));
       }
-      showNotification('Image uploaded successfully via Cloudinary.');
+      showNotification('Banner image uploaded successfully.');
     } catch (err: any) {
       showNotification('', err.message || 'Image upload failed. You can also paste an image URL directly.');
     } finally {
       setUploadingImage(false);
+      e.target.value = '';
     }
   };
 
   // Save Banner (Create or Update)
   const handleSaveBanner = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bannerForm.title.trim() || !bannerForm.desktopImageUrl.trim()) {
-      showNotification('', 'Please provide a campaign title and desktop image.');
+    if (!bannerForm.desktopImageUrl.trim()) {
+      showNotification('', 'Please upload a banner image.');
       return;
     }
 
@@ -206,6 +219,8 @@ export default function AdminPromotionsPage() {
       const method = editingBannerId ? 'PUT' : 'POST';
       const payload = {
         ...bannerForm,
+        title: bannerForm.title.trim() || `Banner #${bannerForm.displayOrder || banners.length + 1}`,
+        mobileImageUrl: bannerForm.desktopImageUrl.trim(),
         id: editingBannerId,
       };
 
@@ -511,26 +526,6 @@ export default function AdminPromotionsPage() {
                     </div>
 
                     {/* Banner Info */}
-                    <div className="p-4 space-y-2">
-                      {b.badgeText && (
-                        <span className="text-[10px] font-semibold text-[#123C2F] uppercase tracking-wider bg-[#E9EDE7] px-2 py-0.5 rounded">
-                          {b.badgeText}
-                        </span>
-                      )}
-                      <h3 className="text-sm font-semibold text-[#123C2F]">{b.title}</h3>
-                      {b.subtitle && <p className="text-xs text-[#666666] line-clamp-2">{b.subtitle}</p>}
-
-                      <div className="pt-2 text-[11px] text-[#666666] flex flex-wrap gap-x-4 gap-y-1">
-                        <span>
-                          CTA: <strong className="text-[#123C2F]">{b.ctaText || 'Shop Now'}</strong> → {b.ctaLink || '/shop'}
-                        </span>
-                        {(b.startDate || b.endDate) && (
-                          <span>
-                            Dates: {b.startDate ? b.startDate.slice(0, 10) : 'Now'} to {b.endDate ? b.endDate.slice(0, 10) : 'Indefinite'}
-                          </span>
-                        )}
-                      </div>
-                    </div>
                   </div>
 
                   {/* Actions */}
@@ -747,13 +742,13 @@ export default function AdminPromotionsPage() {
         </div>
       )}
 
-      {/* MODAL 1: ADD / EDIT PROMOTIONAL BANNER */}
+      {/* MODAL 1: ADD / EDIT PROMOTIONAL BANNER (Simple Image-Only Upload) */}
       {showBannerModal && (
         <div className="fixed inset-0 z-50 bg-[#123C2F]/50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-lg border border-[#D9D9D4] max-w-2xl w-full p-6 space-y-4 shadow-xl my-8">
+          <div className="bg-white rounded-lg border border-[#D9D9D4] max-w-lg w-full p-6 space-y-4 shadow-xl my-8">
             <div className="flex items-center justify-between pb-3 border-b border-[#D9D9D4]">
               <h2 className="text-base font-semibold text-[#123C2F]">
-                {editingBannerId ? 'Edit Promotional Banner' : 'Create New Promotional Banner'}
+                {editingBannerId ? 'Edit Banner Image' : 'Upload Promotional Banner'}
               </h2>
               <button
                 type="button"
@@ -765,167 +760,61 @@ export default function AdminPromotionsPage() {
             </div>
 
             <form onSubmit={handleSaveBanner} className="space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-medium text-[#333333] mb-1">
-                    Campaign Title <span className="text-red-500">*</span>
-                  </label>
+              {/* Simple Banner Image Upload */}
+              <div className="space-y-3">
+                <label className="block border-2 border-dashed border-[#D9D9D4] hover:border-[#123C2F] bg-[#FBF8F3] rounded-xl p-6 text-center cursor-pointer transition-colors">
+                  <Upload className="w-7 h-7 text-[#123C2F] mx-auto mb-2" />
+                  <span className="text-sm font-semibold text-[#123C2F] block">
+                    {uploadingImage ? 'Uploading banner image...' : 'Click to upload banner image'}
+                  </span>
+                  <span className="text-[11px] text-[#666666] mt-1 block">
+                    Supports JPG, PNG, WEBP (Recommended landscape ~3:1 ratio)
+                  </span>
                   <input
-                    type="text"
-                    required
-                    value={bannerForm.title}
-                    onChange={(e) => setBannerForm({ ...bannerForm, title: e.target.value })}
-                    className="w-full px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
-                    placeholder="e.g. Refresh Your Living Space"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                    className="hidden"
+                    onChange={(e) => handleImageUpload(e, 'desktop')}
+                    disabled={uploadingImage}
                   />
-                </div>
-
-                <div>
-                  <label className="block font-medium text-[#333333] mb-1">Badge Text (Optional)</label>
-                  <input
-                    type="text"
-                    value={bannerForm.badgeText}
-                    onChange={(e) => setBannerForm({ ...bannerForm, badgeText: e.target.value })}
-                    className="w-full px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
-                    placeholder="e.g. NEW ARRIVALS, SPECIAL OFFERS"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-medium text-[#333333] mb-1">Short Subtitle / Description</label>
-                <input
-                  type="text"
-                  value={bannerForm.subtitle}
-                  onChange={(e) => setBannerForm({ ...bannerForm, subtitle: e.target.value })}
-                  className="w-full px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
-                  placeholder="e.g. Handcrafted Ceylon Teak Furniture & Natural Boucle Accents"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-medium text-[#333333] mb-1">Button Text</label>
-                  <input
-                    type="text"
-                    value={bannerForm.ctaText}
-                    onChange={(e) => setBannerForm({ ...bannerForm, ctaText: e.target.value })}
-                    className="w-full px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
-                    placeholder="Shop Now"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-medium text-[#333333] mb-1">Destination URL / Category</label>
-                  <input
-                    type="text"
-                    value={bannerForm.ctaLink}
-                    onChange={(e) => setBannerForm({ ...bannerForm, ctaLink: e.target.value })}
-                    className="w-full px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
-                    placeholder="/shop or /shop?category=living-room"
-                  />
-                </div>
-              </div>
-
-              {/* Desktop Banner Image Upload */}
-              <div className="space-y-1.5 p-3 rounded border border-[#D9D9D4] bg-[#FBF8F3]/50">
-                <label className="block font-medium text-[#123C2F]">
-                  Desktop Banner Image (~3:1 landscape ratio, e.g. 1400x480px) <span className="text-red-500">*</span>
                 </label>
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    required
-                    value={bannerForm.desktopImageUrl}
-                    onChange={(e) => setBannerForm({ ...bannerForm, desktopImageUrl: e.target.value })}
-                    className="flex-1 px-3 py-2 rounded border border-[#D9D9D4] bg-white focus:border-[#123C2F] focus:outline-none"
-                    placeholder="https://... or upload below"
-                  />
-                  <label className="px-3 py-2 rounded bg-[#E9EDE7] text-[#123C2F] font-semibold cursor-pointer hover:bg-[#123C2F] hover:text-white transition-colors shrink-0 flex items-center gap-1">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Upload</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleImageUpload(e, 'desktop')}
-                      disabled={uploadingImage}
+
+                {bannerForm.desktopImageUrl && (
+                  <div className="relative aspect-[3/1] w-full rounded-lg overflow-hidden border border-[#D9D9D4] bg-[#FBF8F3]">
+                    <Image
+                      src={bannerForm.desktopImageUrl}
+                      alt="Banner preview"
+                      fill
+                      className="object-cover"
                     />
-                  </label>
-                </div>
+                  </div>
+                )}
               </div>
 
-              {/* Mobile Banner Image Upload */}
-              <div className="space-y-1.5 p-3 rounded border border-[#D9D9D4] bg-[#FBF8F3]/50">
-                <label className="block font-medium text-[#123C2F]">
-                  Mobile Banner Image (Optional dedicated mobile crop, e.g. 800x450px)
-                </label>
-                <div className="flex gap-2">
+              <div className="flex items-center justify-between gap-4 pt-1">
+                <div className="flex items-center gap-2">
                   <input
-                    type="url"
-                    value={bannerForm.mobileImageUrl}
-                    onChange={(e) => setBannerForm({ ...bannerForm, mobileImageUrl: e.target.value })}
-                    className="flex-1 px-3 py-2 rounded border border-[#D9D9D4] bg-white focus:border-[#123C2F] focus:outline-none"
-                    placeholder="Leave blank to use desktop image"
+                    type="checkbox"
+                    id="bannerIsActive"
+                    checked={bannerForm.isActive}
+                    onChange={(e) => setBannerForm({ ...bannerForm, isActive: e.target.checked })}
+                    className="rounded border-[#D9D9D4] text-[#123C2F] focus:ring-[#123C2F]"
                   />
-                  <label className="px-3 py-2 rounded bg-[#E9EDE7] text-[#123C2F] font-semibold cursor-pointer hover:bg-[#123C2F] hover:text-white transition-colors shrink-0 flex items-center gap-1">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Upload</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleImageUpload(e, 'mobile')}
-                      disabled={uploadingImage}
-                    />
+                  <label htmlFor="bannerIsActive" className="text-xs text-[#333333] cursor-pointer">
+                    Show on homepage
                   </label>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block font-medium text-[#333333] mb-1">Display Order</label>
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-[#333333]">Order</label>
                   <input
                     type="number"
                     min="1"
                     value={bannerForm.displayOrder}
                     onChange={(e) => setBannerForm({ ...bannerForm, displayOrder: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
+                    className="w-16 px-2.5 py-1.5 rounded border border-[#D9D9D4] bg-[#FBF8F3] text-center focus:border-[#123C2F] focus:outline-none"
                   />
                 </div>
-
-                <div>
-                  <label className="block font-medium text-[#333333] mb-1">Start Date</label>
-                  <input
-                    type="date"
-                    value={bannerForm.startDate}
-                    onChange={(e) => setBannerForm({ ...bannerForm, startDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-medium text-[#333333] mb-1">End Date</label>
-                  <input
-                    type="date"
-                    value={bannerForm.endDate}
-                    onChange={(e) => setBannerForm({ ...bannerForm, endDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded border border-[#D9D9D4] bg-[#FBF8F3] focus:border-[#123C2F] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-2">
-                <input
-                  type="checkbox"
-                  id="bannerIsActive"
-                  checked={bannerForm.isActive}
-                  onChange={(e) => setBannerForm({ ...bannerForm, isActive: e.target.checked })}
-                  className="rounded border-[#D9D9D4] text-[#123C2F] focus:ring-[#123C2F]"
-                />
-                <label htmlFor="bannerIsActive" className="text-xs text-[#333333] cursor-pointer">
-                  Activate banner immediately on the storefront
-                </label>
               </div>
 
               <div className="flex justify-end gap-2 pt-4 border-t border-[#D9D9D4]">
@@ -938,10 +827,10 @@ export default function AdminPromotionsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={uploadingImage}
-                  className="px-5 py-2 rounded bg-[#123C2F] text-white font-semibold hover:bg-[#0D2E24] transition-colors"
+                  disabled={uploadingImage || !bannerForm.desktopImageUrl.trim()}
+                  className="px-5 py-2 rounded bg-[#123C2F] text-white font-semibold hover:bg-[#0D2E24] disabled:opacity-50 transition-colors"
                 >
-                  {editingBannerId ? 'Update Banner' : 'Create Banner'}
+                  {editingBannerId ? 'Save Banner' : 'Add Banner'}
                 </button>
               </div>
             </form>

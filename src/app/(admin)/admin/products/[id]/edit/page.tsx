@@ -194,6 +194,9 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
       try {
         const res = await fetch('/api/admin/upload', { method: 'POST', body: formData });
         const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Image upload failed');
+        }
         if (data.image) {
           setImages((prev) => [
             ...prev,
@@ -206,7 +209,7 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
           ]);
         }
       } catch (err: any) {
-        setUploadError(`Upload failed: ${err.message}`);
+        setUploadError(`Upload failed for ${file.name}: ${err.message}`);
       }
     }
     setUploading(false);
@@ -277,7 +280,7 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update product');
 
-      setStatusMessage({ type: 'success', text: '✨ Product successfully updated in MongoDB Atlas!' });
+      setStatusMessage({ type: 'success', text: '✨ Product successfully updated!' });
       setTimeout(() => {
         router.push('/admin/products');
       }, 1200);
@@ -315,7 +318,7 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
               Edit Handcrafted Piece
             </h1>
             <p className="text-xs text-forest-600 mt-0.5">
-              Update pricing, inventory, dimensions, and photography in MongoDB Atlas.
+              Update pricing, inventory, dimensions, and photography.
             </p>
           </div>
         </div>
@@ -475,6 +478,12 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
 
               {uploading && (
                 <div className="p-2 text-center text-xs text-forest-700 animate-pulse">Uploading new images...</div>
+              )}
+
+              {uploadError && (
+                <div className="p-3 bg-red-50 text-red-800 rounded-lg text-xs font-medium border border-red-200">
+                  {uploadError}
+                </div>
               )}
 
               {images.length > 0 && (

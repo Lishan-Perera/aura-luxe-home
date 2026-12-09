@@ -3,11 +3,12 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ShoppingBag, ArrowRight, Clock, CheckCircle2 } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { MockProduct } from '@/lib/data/mockData';
 import { formatLKR } from '@/lib/utils';
-import { useCartStore } from '@/store/useCartStore';
 import { FlashSaleCampaign } from '@/lib/data/products';
+import { useStoreContact } from '@/lib/hooks/useStoreContact';
+import { WhatsAppIcon } from '@/components/storefront/ProductInquiryModal';
 
 interface FlashSaleSectionProps {
   products: MockProduct[];
@@ -43,9 +44,8 @@ function calculateTimeRemaining(targetIso?: string | null): TimeRemaining | null
 }
 
 export default function FlashSaleSection({ products, campaign }: FlashSaleSectionProps) {
-  const { addItem } = useCartStore();
+  const { whatsapp: storeWhatsapp } = useStoreContact();
   const [timeLeft, setTimeLeft] = useState<TimeRemaining | null>(null);
-  const [addedProductId, setAddedProductId] = useState<string | null>(null);
 
   // Live countdown timer: ONLY active when real end date is configured and future
   useEffect(() => {
@@ -88,30 +88,6 @@ export default function FlashSaleSection({ products, campaign }: FlashSaleSectio
     return null;
   }
 
-  const handleAddToCart = (product: MockProduct, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const primaryImage =
-      product.images?.[0]?.url ||
-      'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=800&q=80';
-
-    addItem({
-      productId: product.id || product._id,
-      title: product.title,
-      price: product.price,
-      image: primaryImage,
-      variantSku: product.variants?.[0]?.sku || '',
-      variantTitle: product.variants?.[0]?.title || undefined,
-      maxStock: product.variants?.[0]?.stockQuantity || 10,
-    });
-
-    setAddedProductId(product.id || product._id);
-    setTimeout(() => {
-      setAddedProductId(null);
-    }, 1800);
-  };
-
   const showCountdown = timeLeft && !timeLeft.isExpired;
 
   return (
@@ -129,38 +105,40 @@ export default function FlashSaleSection({ products, campaign }: FlashSaleSectio
               </span>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-semibold text-[#123C2F] tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-[#DC2626] tracking-tight">
               FLASH SALE
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-            {/* Real countdown timer only when configured with a real end date */}
+          <div className="flex flex-wrap items-center gap-5 sm:gap-8">
+            {/* 4-Box Countdown Timer (Days : Hours : Mins : Sec) */}
             {showCountdown && (
-              <div className="flex items-center gap-2 bg-[#FBF8F3] border border-[#D9D9D4] rounded-md px-3 py-1.5 text-xs text-[#123C2F]">
-                <Clock className="w-3.5 h-3.5 text-[#123C2F] animate-pulse" />
-                <span className="font-medium text-[#666666]">Ends in:</span>
-                <div className="flex items-center gap-1 font-mono font-semibold text-[#123C2F]">
-                  {timeLeft.days > 0 && (
-                    <>
-                      <span className="px-1 py-0.5 bg-white rounded border border-[#D9D9D4]">
-                        {String(timeLeft.days).padStart(2, '0')}d
+              <div className="flex items-start gap-2 sm:gap-3" aria-label="Flash sale countdown">
+                {[
+                  { value: timeLeft.days, label: 'Days' },
+                  { value: timeLeft.hours, label: 'Hours' },
+                  { value: timeLeft.minutes, label: 'Mins' },
+                  { value: timeLeft.seconds, label: 'Sec' },
+                ].map((unit, idx) => (
+                  <div key={unit.label} className="flex items-start gap-2 sm:gap-3">
+                    <div className="flex flex-col items-center gap-1.5">
+                      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-[#F5F5F4] border border-[#DCDCD8] flex items-center justify-center">
+                        <span className="text-lg sm:text-xl font-medium text-[#DC2626] tabular-nums leading-none">
+                          {String(unit.value).padStart(2, '0')}
+                        </span>
+                      </div>
+                      <span className="text-[11px] sm:text-xs font-semibold text-[#123C2F]">
+                        {unit.label}
                       </span>
-                      <span>:</span>
-                    </>
-                  )}
-                  <span className="px-1 py-0.5 bg-white rounded border border-[#D9D9D4]">
-                    {String(timeLeft.hours).padStart(2, '0')}h
-                  </span>
-                  <span>:</span>
-                  <span className="px-1 py-0.5 bg-white rounded border border-[#D9D9D4]">
-                    {String(timeLeft.minutes).padStart(2, '0')}m
-                  </span>
-                  <span>:</span>
-                  <span className="px-1 py-0.5 bg-white rounded border border-[#D9D9D4]">
-                    {String(timeLeft.seconds).padStart(2, '0')}s
-                  </span>
-                </div>
+                    </div>
+
+                    {idx < 3 && (
+                      <span className="h-12 sm:h-14 flex items-center justify-center text-lg sm:text-xl font-bold text-[#123C2F] select-none">
+                        :
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
 
@@ -187,8 +165,6 @@ export default function FlashSaleSection({ products, campaign }: FlashSaleSectio
             const primaryImage =
               product.images?.[0]?.url ||
               'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=800&q=80';
-
-            const isJustAdded = addedProductId === (product.id || product._id);
 
             return (
               <div
@@ -230,8 +206,8 @@ export default function FlashSaleSection({ products, campaign }: FlashSaleSectio
                   </div>
 
                   <div className="space-y-2 pt-1 border-t border-[#D9D9D4]/50">
-                    {/* Genuine Price Comparison */}
-                    <div>
+                    {/* Genuine Price Comparison & Koko 3x Installment */}
+                    <div className="space-y-1">
                       <div className="flex items-baseline gap-1.5 flex-wrap">
                         <span className="text-sm sm:text-base font-semibold text-[#123C2F]">
                           {formatLKR(currentPrice)}
@@ -242,37 +218,38 @@ export default function FlashSaleSection({ products, campaign }: FlashSaleSectio
                           </span>
                         )}
                       </div>
+                      <p className="text-[11px] font-medium text-[#666666] flex items-center gap-1.5 flex-wrap leading-tight">
+                        <span>or 3 × {formatLKR(Math.ceil(currentPrice / 3))} with</span>
+                        <Image
+                          src="/assets/koko-logo.png"
+                          alt="KOKO"
+                          width={46}
+                          height={15}
+                          className="inline-block h-3.5 w-auto object-contain"
+                        />
+                        <span
+                          title="Pay in 3 interest-free installments with KOKO"
+                          className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[#333333] text-white text-[9px] font-serif italic shrink-0"
+                        >
+                          i
+                        </span>
+                      </p>
                     </div>
 
-                    {/* Stock & Availability Indicator */}
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#123C2F]/80">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
-                      <span className="truncate">Islandwide Delivery Available</span>
+                    {/* Direct Order via WhatsApp */}
+                    <div className="pt-1.5 border-t border-[#D9D9D4]/60">
+                      <a
+                        href={`https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(
+                          `Hello Aura Luxe Home, I would like to order:\n• Product: ${product.title}\n• Price: ${formatLKR(currentPrice)}\n• Quantity: 1\n\nPlease confirm availability and delivery details.`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-[#25D366] hover:bg-[#1EBE5D] text-white text-[11px] sm:text-xs font-semibold transition-colors"
+                      >
+                        <WhatsAppIcon className="w-3.5 h-3.5" />
+                        <span>Order via WhatsApp</span>
+                      </a>
                     </div>
-
-                    {/* Add to Bag Button */}
-                    <button
-                      type="button"
-                      onClick={(e) => handleAddToCart(product, e)}
-                      className={`w-full py-2 px-3 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
-                        isJustAdded
-                          ? 'bg-[#123C2F] text-white'
-                          : 'bg-[#E9EDE7] hover:bg-[#123C2F] text-[#123C2F] hover:text-white'
-                      }`}
-                      aria-label={`Add ${product.title} to bag`}
-                    >
-                      {isJustAdded ? (
-                        <>
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Added to Bag</span>
-                        </>
-                      ) : (
-                        <>
-                          <ShoppingBag className="w-3.5 h-3.5" />
-                          <span>Add to Bag</span>
-                        </>
-                      )}
-                    </button>
                   </div>
                 </div>
               </div>

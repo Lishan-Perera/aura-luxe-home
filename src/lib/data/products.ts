@@ -23,18 +23,28 @@ export async function getProducts(params: ProductFilterParams = {}): Promise<Moc
       await connectToDatabase();
       const query: any = { isActive: true };
 
+      let resolvedCatName = '';
+      let resolvedCatSlug = '';
+
       if (params.category) {
         if (mongoose.Types.ObjectId.isValid(params.category) && params.category.length === 24) {
           query.categoryId = params.category;
+          const catDoc = await Category.findById(params.category).select('name slug').lean() as any;
+          if (catDoc) {
+            resolvedCatName = catDoc.name || '';
+            resolvedCatSlug = catDoc.slug || '';
+          }
         } else {
-          const catDoc = await Category.findOne({ slug: params.category }).select('_id');
+          const catDoc = await Category.findOne({ slug: params.category }).select('_id name slug').lean() as any;
           if (catDoc) {
             query.categoryId = catDoc._id;
+            resolvedCatName = catDoc.name || '';
+            resolvedCatSlug = catDoc.slug || '';
           }
         }
       }
       if (params.roomType) {
-        query.roomType = params.roomType;
+        query.roomType = new RegExp(params.roomType.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       }
       if (params.subcategory) {
         const subConfig = findSubcategoryBySlug(params.subcategory);
@@ -92,14 +102,38 @@ export async function getProducts(params: ProductFilterParams = {}): Promise<Moc
 
       // Apply roomType / category filtering to showcase fallback as well
       if (params.roomType) {
-        showcaseFallback = showcaseFallback.filter((p) => p.roomType.toLowerCase() === params.roomType!.toLowerCase());
+        const roomLower = params.roomType.toLowerCase().trim();
+        showcaseFallback = showcaseFallback.filter(
+          (p) =>
+            p.roomType.toLowerCase() === roomLower ||
+            p.roomType.toLowerCase().includes(roomLower) ||
+            roomLower.includes(p.roomType.toLowerCase()) ||
+            p.categoryName.toLowerCase().includes(roomLower)
+        );
       }
       if (params.category) {
-        const catSlug = params.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const catSlug = (resolvedCatSlug || params.category).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const catNameLower = resolvedCatName.toLowerCase().trim();
         showcaseFallback = showcaseFallback.filter((p) => {
           if (p.categoryId === params.category) return true;
           const slugFromName = p.categoryName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-          return slugFromName === catSlug || slugFromName.includes(catSlug) || catSlug.includes(slugFromName);
+          const roomSlug = p.roomType.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+          if (
+            catNameLower &&
+            (p.categoryName.toLowerCase().includes(catNameLower) ||
+              catNameLower.includes(p.categoryName.toLowerCase()) ||
+              p.roomType.toLowerCase().includes(catNameLower))
+          ) {
+            return true;
+          }
+          return (
+            slugFromName === catSlug ||
+            slugFromName.includes(catSlug) ||
+            catSlug.includes(slugFromName) ||
+            roomSlug === catSlug ||
+            roomSlug.includes(catSlug) ||
+            catSlug.includes(roomSlug)
+          );
         });
       }
       if (params.search) {

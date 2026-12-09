@@ -61,9 +61,9 @@ export const CURATED_PROMO_SLIDES: PromoSlide[] = [
     ctaText: 'Explore Bedroom',
     ctaLink: '/shop?category=bedroom',
     desktopImage:
-      'https://images.unsplash.com/photo-1540518614846-7ede433c4550?auto=format&fit=crop&w=1400&q=85',
+      'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1400&q=85',
     mobileImage:
-      'https://images.unsplash.com/photo-1540518614846-7ede433c4550?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=800&q=80',
     displayOrder: 4,
   },
   {

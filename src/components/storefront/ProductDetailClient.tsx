@@ -2,22 +2,22 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { ShoppingBag, Check, Minus, Plus } from 'lucide-react';
+import { Check, Minus, Plus } from 'lucide-react';
 import { MockProduct } from '@/lib/data/mockData';
 import { formatLKR } from '@/lib/utils';
-import { useCartStore } from '@/store/useCartStore';
+import { useStoreContact } from '@/lib/hooks/useStoreContact';
+import { WhatsAppIcon } from '@/components/storefront/ProductInquiryModal';
 
 interface ProductDetailClientProps {
   product: MockProduct;
 }
 
 export default function ProductDetailClient({ product }: ProductDetailClientProps) {
-  const { addItem } = useCartStore();
+  const { whatsapp: storeWhatsapp } = useStoreContact();
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [selectedVariant, setSelectedVariant] = useState(product.variants?.[0] || null);
   const [quantity, setQuantity] = useState(1);
-  const [addedFeedback, setAddedFeedback] = useState(false);
 
   const currentPrice = product.price + (selectedVariant?.priceAdjustment || 0);
   const availableStock = selectedVariant?.stockQuantity ?? 10;
@@ -36,22 +36,6 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
         ];
 
   const currentImage = images[selectedImageIndex] || images[0];
-
-  const handleAddToCart = () => {
-    if (!inStock) return;
-    addItem({
-      productId: product.id || product._id,
-      title: product.title,
-      price: currentPrice,
-      image: currentImage.url,
-      variantSku: selectedVariant?.sku || '',
-      variantTitle: selectedVariant?.title || undefined,
-      maxStock: availableStock,
-      quantity,
-    });
-    setAddedFeedback(true);
-    setTimeout(() => setAddedFeedback(false), 1800);
-  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
@@ -88,7 +72,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
         )}
       </div>
 
-      {/* Right: Clean Product Information & Add to Bag */}
+      {/* Right: Clean Product Information & Order via WhatsApp */}
       <div className="lg:col-span-5 space-y-6">
         <div className="space-y-2">
           <p className="text-xs font-medium uppercase tracking-widest text-[#666666]">
@@ -98,16 +82,36 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
             {product.title}
           </h1>
 
-          {/* Price */}
-          <div className="flex items-baseline gap-3 pt-1">
-            <span className="text-2xl font-semibold text-[#123C2F]">
-              {formatLKR(currentPrice)}
-            </span>
-            {product.compareAtPrice && product.compareAtPrice > currentPrice && (
-              <span className="text-sm text-[#666666] line-through">
-                {formatLKR(product.compareAtPrice)}
+          {/* Price & Koko Installment */}
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-baseline gap-3">
+              <span className="text-2xl font-semibold text-[#123C2F]">
+                {formatLKR(currentPrice)}
               </span>
-            )}
+              {product.compareAtPrice && product.compareAtPrice > currentPrice && (
+                <span className="text-sm text-[#666666] line-through">
+                  {formatLKR(product.compareAtPrice)}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-[#666666] flex items-center gap-1.5 flex-wrap">
+              <span>
+                or 3 × <strong className="text-[#123C2F]">{formatLKR(Math.ceil(currentPrice / 3))}</strong> with
+              </span>
+              <Image
+                src="/assets/koko-logo.png"
+                alt="KOKO"
+                width={52}
+                height={17}
+                className="inline-block h-4 w-auto object-contain"
+              />
+              <span
+                title="Pay in 3 interest-free installments with KOKO"
+                className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[#333333] text-white text-[9px] font-serif italic shrink-0"
+              >
+                i
+              </span>
+            </p>
           </div>
 
           {/* Availability */}
@@ -158,7 +162,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
           </div>
         )}
 
-        {/* Quantity & Clear Add to Bag Button */}
+        {/* Quantity & Order via WhatsApp Button */}
         <div className="space-y-4 pt-3 border-t border-[#D9D9D4]">
           <div className="flex items-center gap-4">
             <span className="text-xs font-medium text-[#333333]">Quantity</span>
@@ -185,24 +189,22 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleAddToCart}
-            disabled={!inStock}
-            className="w-full py-3.5 px-6 rounded-md bg-[#123C2F] hover:bg-[#0D2E24] disabled:opacity-50 text-white text-sm font-medium transition-colors flex items-center justify-center gap-2"
+          {/* Order Directly via WhatsApp */}
+          <a
+            href={`https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(
+              `Hello Aura Luxe Home, I would like to place an order:\n• Product: ${product.title}${
+                selectedVariant?.title ? `\n• Option: ${selectedVariant.title}` : ''
+              }\n• Quantity: ${quantity}\n• Unit Price: ${formatLKR(currentPrice)}\n• Total: ${formatLKR(
+                currentPrice * quantity
+              )}\n\nPlease confirm availability and delivery details.`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-3.5 px-6 rounded-md bg-[#25D366] hover:bg-[#1EBE5D] text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
           >
-            {addedFeedback ? (
-              <>
-                <Check className="w-4 h-4" />
-                <span>Added to Bag</span>
-              </>
-            ) : (
-              <>
-                <ShoppingBag className="w-4 h-4" />
-                <span>Add to Bag</span>
-              </>
-            )}
-          </button>
+            <WhatsAppIcon className="w-4 h-4" />
+            <span>Order via WhatsApp</span>
+          </a>
         </div>
 
         {/* Clean Essential Specs */}
