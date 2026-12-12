@@ -223,7 +223,7 @@ export default function Header() {
             {/* Center: Always-Visible Pill Search Bar (Desktop) */}
             <form
               onSubmit={handleSearchSubmit}
-              className="hidden lg:flex flex-1 max-w-xl mx-6 items-center bg-white border border-[#D9D9D4] focus-within:border-[#123C2F] rounded-full overflow-hidden shadow-xs transition-colors"
+              className="hidden lg:flex flex-1 max-w-xl mx-6 h-11 items-stretch bg-white border border-[#D9D9D4] focus-within:border-[#123C2F] rounded-full overflow-hidden shadow-xs transition-colors"
             >
               <input
                 ref={searchInputRef}
@@ -231,12 +231,12 @@ export default function Header() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search"
-                className="w-full pl-5 pr-3 py-2.5 text-sm bg-transparent text-[#333333] placeholder:text-[#666666] focus:outline-none"
+                className="w-full h-full pl-5 pr-3 text-sm bg-transparent text-[#333333] placeholder:text-[#666666] focus:outline-none"
               />
               <button
                 type="submit"
                 aria-label="Search products"
-                className="px-5 py-2.5 bg-[#123C2F] hover:bg-[#0D2E24] text-white transition-colors flex items-center justify-center shrink-0"
+                className="self-stretch px-5 bg-[#123C2F] hover:bg-[#0D2E24] text-white transition-colors flex items-center justify-center shrink-0"
               >
                 <Search className="w-4 h-4 stroke-[2]" />
               </button>
@@ -261,19 +261,19 @@ export default function Header() {
           <div className="lg:hidden pb-3">
             <form
               onSubmit={handleSearchSubmit}
-              className="flex items-center bg-white border border-[#D9D9D4] focus-within:border-[#123C2F] rounded-full overflow-hidden shadow-xs"
+              className="flex h-10 items-stretch bg-white border border-[#D9D9D4] focus-within:border-[#123C2F] rounded-full overflow-hidden shadow-xs"
             >
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search"
-                className="w-full pl-4 pr-3 py-2 text-sm bg-transparent text-[#333333] placeholder:text-[#666666] focus:outline-none"
+                className="w-full h-full pl-4 pr-3 text-sm bg-transparent text-[#333333] placeholder:text-[#666666] focus:outline-none"
               />
               <button
                 type="submit"
                 aria-label="Search products"
-                className="px-4 py-2 bg-[#123C2F] hover:bg-[#0D2E24] text-white transition-colors flex items-center justify-center shrink-0"
+                className="self-stretch px-4 bg-[#123C2F] hover:bg-[#0D2E24] text-white transition-colors flex items-center justify-center shrink-0"
               >
                 <Search className="w-4 h-4 stroke-[2]" />
               </button>
@@ -461,13 +461,6 @@ export default function Header() {
               >
                 <User className="w-4 h-4" />
                 <span>{isAuthenticated ? 'My Account' : 'Sign In / Register'}</span>
-              </Link>
-              <Link
-                href="/track-order"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 text-xs text-[#666666] hover:text-[#123C2F]"
-              >
-                Track an Order
               </Link>
             </div>
           </div>

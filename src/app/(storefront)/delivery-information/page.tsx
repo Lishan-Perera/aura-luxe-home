@@ -40,11 +40,10 @@ export default function DeliveryInformationPage() {
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-base font-semibold text-[#123C2F]">Cash on Delivery &amp; Order Tracking</h2>
+          <h2 className="text-base font-semibold text-[#123C2F]">Cash on Delivery &amp; Delivery Support</h2>
           <p>
-            Cash on Delivery is available islandwide so you can inspect your pieces upon arrival. You can check delivery progress anytime on our{' '}
-            <Link href="/track-order" className="text-[#123C2F] font-medium underline">Track Order</Link> page or{' '}
-            <Link href="/contact" className="text-[#123C2F] font-medium underline">Contact Us</Link> for delivery inquiries.
+            Cash on Delivery is available islandwide so you can inspect your pieces upon arrival. Feel free to{' '}
+            <Link href="/contact" className="text-[#123C2F] font-medium underline">Contact Us</Link> anytime for delivery inquiries.
           </p>
         </section>
       </div>

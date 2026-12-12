@@ -17,6 +17,16 @@ export interface ProductFilterParams {
   limit?: number;
 }
 
+function normalizeProductImages(images: any[] = []) {
+  return (images || []).map((img: any) => {
+    const rawUrl = img?.url || '';
+    const safeUrl = rawUrl.includes('photo-1540518614846-7ede433c4550')
+      ? 'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1000&q=80'
+      : rawUrl;
+    return { ...img, url: safeUrl };
+  });
+}
+
 export async function getProducts(params: ProductFilterParams = {}): Promise<MockProduct[]> {
   try {
     if (process.env.MONGODB_URI && !process.env.MONGODB_URI.includes('mock:mock')) {
@@ -85,13 +95,14 @@ export async function getProducts(params: ProductFilterParams = {}): Promise<Moc
       const dbProducts = await Product.find(query)
         .populate('categoryId', 'name slug')
         .sort(sortOptions)
-        .limit(params.limit || 50)
+        .limit(params.limit || 500)
         .lean();
 
       const mappedDbProducts: MockProduct[] = (dbProducts || []).map((p: any) => ({
         ...p,
         _id: p._id.toString(),
         id: p._id.toString(),
+        images: normalizeProductImages(p.images),
         categoryName: p.categoryId?.name || p.roomType || 'General',
         categoryId: p.categoryId?._id?.toString() || p.categoryId?.toString() || '',
       }));
@@ -227,6 +238,7 @@ export async function getProductBySlug(slug: string): Promise<MockProduct | null
           ...(product as any),
           _id: product._id.toString(),
           id: product._id.toString(),
+          images: normalizeProductImages((product as any).images),
           categoryName: (product as any).categoryId?.name || 'General',
           categoryId: (product as any).categoryId?._id?.toString() || '',
         };
@@ -311,6 +323,7 @@ export async function getFlashSaleProducts(): Promise<MockProduct[]> {
           ...p,
           _id: p._id.toString(),
           id: p._id.toString(),
+          images: normalizeProductImages(p.images),
           categoryName: p.categoryId?.name || p.roomType || 'General',
           categoryId: p.categoryId?._id?.toString() || '',
         }));

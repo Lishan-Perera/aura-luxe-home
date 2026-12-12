@@ -33,18 +33,18 @@ export default function ProductCard({ product }: ProductCardProps) {
       {/* Top Product Image with Top-Left Pill Badges */}
       <Link
         href={`/product/${product.slug}`}
-        className="relative aspect-[4/4.2] w-full overflow-hidden bg-[#FBF8F3] block"
+        className="relative aspect-square w-full overflow-hidden bg-[#FBF8F3] block"
       >
         <Image
           src={primaryImage}
           alt={product.title}
           fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          sizes="(max-width: 1024px) 50vw, 25vw"
           className="object-cover transition-transform duration-500 group-hover:scale-105"
         />
 
         {(product.isNewArrival || discountPercent > 0) && (
-          <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1 z-10">
+          <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 flex flex-col items-start gap-1 z-10">
             {product.isNewArrival && (
               <span className="px-2 py-0.5 rounded-full bg-[#123C2F] text-white text-[10px] font-bold uppercase tracking-wide shadow-xs">
                 NEW
@@ -60,7 +60,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       </Link>
 
       {/* Card Body (Screenshot-Matched Compact Hierarchy) */}
-      <div className="p-3.5 flex flex-col flex-1 justify-between gap-2.5">
+      <div className="p-3 sm:p-3.5 flex flex-col flex-1 justify-between gap-2.5">
         <div className="space-y-1">
           <p className="text-[11px] text-[#666666] truncate">{product.roomType}</p>
           <Link href={`/product/${product.slug}`} className="block">

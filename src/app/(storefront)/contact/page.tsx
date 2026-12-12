@@ -278,19 +278,6 @@ export default function ContactPage() {
                 )}
               </div>
             </div>
-
-            <div className="bg-[#E9EDE7]/70 border border-[#D9D9D4] rounded-lg p-5 text-xs sm:text-sm text-[#333333] space-y-1.5">
-              <p className="font-semibold text-[#123C2F]">Looking for an existing order?</p>
-              <p className="text-[#333333]/80">
-                Track your Sri Lanka delivery status anytime using your order reference number.
-              </p>
-              <Link
-                href="/track-order"
-                className="inline-block pt-1 text-xs font-semibold text-[#123C2F] underline hover:opacity-80"
-              >
-                Go to Track Order
-              </Link>
-            </div>
           </div>
 
           {/* Right: Contact Form */}
